@@ -20,7 +20,7 @@ Use `.env.example` as a reference for `.env.local`. Do not overwrite an existing
 | `NEXT_PUBLIC_APP_URL`           | App origin for authentication callbacks; `http://localhost:3000` locally |
 | `SUPABASE_SERVICE_ROLE_KEY`     | Server-only database operations and shared rate limiting                 |
 | `ANTHROPIC_API_KEY`             | Server-only moderation for new issues                                    |
-| `ADMIN_EMAIL`                   | Verified account allowed to use admin moderation                         |
+| `ADMIN_EMAIL`                   | Verified account allowed to open the `/admin` console                    |
 
 The public URL and key are enough to preview public pages and sign in during development. New issue submission requires both server-only keys and the database migration below. Missing configuration returns an error and preserves the form draft.
 
@@ -68,14 +68,17 @@ The admin console is at `/admin`. Only the verified account whose email matches 
 
 The seed script reads credentials from the environment and only writes when called with `--apply`. Without that flag it prints the selected project host and exits. Load your development environment explicitly, for example `node --env-file=.env.local scripts/seed-locations.mjs`, and verify the target before adding `--apply`.
 
-## Interface changes
+## What changed in this release
 
-- Shared forest-green and cream styling, readable type, focus indicators, and mobile navigation.
-- Public explore/detail pages, working title search, category/state/status filters, and pagination.
-- Dashboard totals scoped to a resident's area or a diaspora user's watchlist.
-- A five-step reporting form with optional compressed photos and an encrypted draft.
-- Clear separation between a reported issue, high community support, an authority response, and community verification. Statistics come from the database.
-- Matching public, authentication, account, and government layouts.
+**Design.** The interface was redesigned to look and read like a public service rather than a marketing site. It uses IBM Plex Sans and IBM Plex Mono, neutral greys with a single brand green (`#0a6b3d`), and one fixed set of colours for issue status. Public, sign-in, resident, agency and admin pages share the same layouts, tables, forms and status badges. Keyboard focus is now shown with a green ring around inputs, selects and text areas and a green outline on links and buttons, replacing the earlier yellow outline. The earlier interface work is kept: public explore and detail pages with title search, category/state/status filters and pagination; dashboard totals scoped to a resident's area or a diaspora user's watchlist; a five-step reporting form with optional compressed photos and an encrypted draft; and a clear distinction between a reported issue, high community support, an authority response and community verification. Statistics still come from the database.
+
+**Map and motion.** The home page now opens with a three.js map of Nigeria showing up to 400 recent public reports. A report with coordinates inside Nigeria is placed at that point. Any other report is placed near its state capital. Pins are coloured by status and high-priority reports pulse. Hovering a pin shows the report and clicking opens it. The map loads only when it scrolls into view and pauses when off-screen. Browsers without WebGL see a flat map instead. GSAP adds short entrance animations, counting figures and filling progress bars on public pages. Visitors whose device asks for reduced motion get static pages, and no content waits on an animation to become visible.
+
+**Agency coverage.** Every government body is now an agency. When you onboard an agency in the admin console, you tick the states and LGAs it covers, either a whole state at once, individual LGAs, or "All of Nigeria". You can also tick the issue categories it handles (all categories by default). Agency staff see only issues inside that coverage, plus any issue an administrator assigns to the agency directly. An agency that covers all of Nigeria and all categories sees every issue. Deactivating an agency or a staff account removes their access. Both the application and the database check coverage, so an agency response outside its coverage is refused, including through the API-key route. Staff still sign in at `/government`. After setting a password through their one-time link, they land on the agency dashboard. It groups issues into Needs a response, In progress, Below threshold and Resolved, summarises the agency's coverage, and shows 25 issues per page. Before migration 013 is applied, the portal keeps the previous single-LGA/state scope.
+
+**Admin console.** `/admin` is new. It gives the `ADMIN_EMAIL` account one place to see and manage everything: an overview of open work, issues needing moderation, escalated issues that no agency can see, and recent agency responses; a searchable, filterable issue list where any issue can have its status changed, be assigned to an agency, be edited, have flagged support reviewed, or be deleted; agency onboarding with the coverage checklist and staff accounts; residents; categories; and an activity log of every admin change. See [Admin console and agency onboarding](#admin-console-and-agency-onboarding).
+
+**Database and tests.** Migration `013_agency_coverage_and_admin.sql` adds the agency tables, issue assignment, the coverage rule and the admin activity log, and moves existing government accounts into agencies without changing what they can see. It has not been applied to any database as part of this change. New tests run the migration in the isolated database and cover coverage, assignment, inactive agencies, the API-key route, row-level security and the onboarding form. The full suite passes (22 tests).
 
 ## Security boundaries
 
@@ -94,7 +97,7 @@ See [Supabase's compromised-key procedure](https://supabase.com/docs/guides/gett
 
 - Profiles and individual reporting/voting records are restricted to their owners. Public views expose evidence and aggregate vote counts.
 - Trusted issue writes use server-only, transactional database functions. Browser clients cannot bypass moderation by inserting an issue directly.
-- Government reads and updates enforce the account or API key's jurisdiction; status changes retain an audit entry.
+- Agency reads and updates are limited to the agency's coverage (its LGAs and categories, plus issues assigned to it), for both staff accounts and API keys; status changes retain an audit entry. Agency tables are read-only to signed-in users, and only server code using the service-role key can change coverage. Admin console actions re-check the admin account on every request and are recorded in the activity log.
 - Idempotency keys belong to a submitting account. Report totals are derived from actual report rows.
 - Rate limits are shared through Postgres in production and fail closed if unavailable. Local development permits an in-memory fallback. Client-IP attribution currently supports Vercel's trusted header; other hosts share a conservative fallback bucket and need an appropriate trusted-proxy integration before deployment.
 - The service worker never caches authenticated HTML, React navigation payloads, API responses, or evidence. Existing private caches are removed on activation.
@@ -111,8 +114,8 @@ npm run build
 npm audit --omit=dev
 ```
 
-Tests run against an isolated PGlite database and route handlers with stubbed external services, with no production credentials or writes. They cover signup confirmation and recovery callbacks, session cookie preservation, duplicate-email responses, rejected tokens/redirects, missing admin configuration, private profiles, profile creation and privilege escalation, read-only reference data, immutable trusted fields, reporter-only voting, atomic/idempotent submission, rate limiting, upload ownership, jurisdiction boundaries, per-account draft encryption, and private-page cache exclusion. PostGIS is omitted from this test database; actual Supabase auth/storage integration still needs a development-project test.
+Tests run against an isolated PGlite database and route handlers with stubbed external services, with no production credentials or writes. They cover signup confirmation and recovery callbacks, session cookie preservation, duplicate-email responses, rejected tokens/redirects, missing admin configuration, private profiles, profile creation and privilege escalation, read-only reference data, immutable trusted fields, reporter-only voting, atomic/idempotent submission, rate limiting, upload ownership, jurisdiction boundaries, agency coverage and assignment, the agency onboarding form, per-account draft encryption, and private-page cache exclusion. PostGIS is omitted from this test database; actual Supabase auth/storage integration still needs a development-project test.
 
-The production dependency audit reports zero known vulnerabilities at the time of this change. Five high-severity advisories remain in the development-only ESLint/glob dependency chain. The audit's suggested forced downgrade of Next's ESLint package was not applied; follow upstream fixes before accepting untrusted repositories into that tooling.
+As of 2026-12-18, `npm audit --omit=dev` reports four advisories in packages that were already installed: one critical in `next` 16.4.0 (affected range 16.0.0–16.4.4), one high in `zod` (below 4.6.6), one high in `ws` (via Supabase Realtime) and one moderate in `semver` (via `sharp`). None come from the new `three` or `gsap` packages. Upgrade Next.js and zod, then re-run lint, tests and build before deploying. Earlier notes about high-severity advisories in the development-only ESLint/glob chain still apply. The suggested forced downgrade of Next's ESLint package was not applied.
 
-Public routes and protected-page redirects were checked over HTTP. Visual desktop/mobile and signed-in end-to-end checks remain to be performed in a connected browser with a configured development database.
+For this release, lint, type checking, the test suite and a production build pass. Public routes and protected-page redirects were checked over HTTP, and the landing page was checked visually on desktop and mobile, with and without WebGL. The admin forms were checked visually with sample data only. Signed-in end-to-end checks of the admin console and agency dashboard still need a configured development database with migration 013 applied.
