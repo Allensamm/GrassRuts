@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import IssueCard from '@/components/issues/IssueCard'
+import PageIntro from '@/components/ui/PageIntro'
+import { FileText, Plus } from 'lucide-react'
 
 export default async function MyReportsPage() {
   const supabase = await createClient()
@@ -39,36 +41,46 @@ export default async function MyReportsPage() {
 
   return (
     <div className="app-content">
-      <div className="mb-5">
-        <p className="eyebrow">Grassruts / my reports</p>
-        <h1 className="text-3xl font-semibold text-[#183D2E] mt-2">
-          Your voice, on the record.
-        </h1>
-        <p className="text-sm text-gray-500 mt-0.5">
-          Issues you&apos;ve reported or joined
-        </p>
-      </div>
+      <PageIntro
+        eyebrow="My reports"
+        title="Issues you’ve reported or backed"
+        description="Track the status of everything you’ve added your voice to. You’ll get an update when any of these move to a new stage."
+        action={
+          <Link href="/report" className="button button-primary">
+            <Plus size={18} aria-hidden="true" />
+            Report an issue
+          </Link>
+        }
+      />
 
       {issues.length === 0 ? (
-        <div className="text-center py-16">
-          <div className="text-4xl mb-3">📋</div>
-          <p className="font-semibold text-gray-700 mb-1">No reports yet</p>
-          <p className="text-sm text-gray-500 mb-4">
-            Report a community issue to see it here.
+        <div className="empty-state">
+          <FileText size={28} className="mx-auto text-ink-3" aria-hidden="true" />
+          <p className="mt-3 font-semibold text-ink">No reports yet</p>
+          <p className="mt-1 text-sm">
+            Report a new issue, or back one in your LGA, and it will appear here.
           </p>
-          <Link
-            href="/report"
-            className="inline-block bg-[#177353] text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-[#11573F] transition-colors"
-          >
-            Report an Issue
-          </Link>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link href="/report" className="button button-primary button-sm">
+              Report an issue
+            </Link>
+            <Link href="/dashboard" className="button button-secondary button-sm">
+              See issues in your area
+            </Link>
+          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {issues.map((issue) => (
-            <IssueCard key={issue.id} issue={issue} />
-          ))}
-        </div>
+        <>
+          <p className="mb-3 text-sm text-ink-2">
+            <span className="mono text-ink">{issues.length}</span> issue
+            {issues.length === 1 ? '' : 's'}
+          </p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {issues.map((issue) => (
+              <IssueCard key={issue.id} issue={issue} />
+            ))}
+          </div>
+        </>
       )}
     </div>
   )

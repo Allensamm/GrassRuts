@@ -3,7 +3,19 @@
 import Image from 'next/image'
 import { useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, MapPin, Camera, X, Loader2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  Camera,
+  Check,
+  CloudOff,
+  Eye,
+  Loader2,
+  LocateFixed,
+  MapPin,
+  Save,
+  X,
+} from 'lucide-react'
+import CategoryIcon from '@/components/ui/CategoryIcon'
 import { useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { compressPhoto } from '@/lib/compress-photo'
@@ -14,51 +26,51 @@ import { enqueueReport } from '@/lib/offline/queue'
 const CATEGORIES = [
   {
     slug: 'infrastructure',
-    name: 'Roads & Infrastructure',
+    name: 'Roads & infrastructure',
     icon: '🛣️',
-    description: 'Roads, bridges, drainage',
+    description: 'Roads, bridges, drainage, streetlights',
   },
   {
     slug: 'water',
-    name: 'Water Supply',
+    name: 'Water supply',
     icon: '💧',
-    description: 'Water supply, sewage',
+    description: 'Public water supply, boreholes, sewage',
   },
   {
     slug: 'electricity',
     name: 'Electricity',
     icon: '⚡',
-    description: 'Power outages, cables',
+    description: 'Outages, transformers, exposed cables',
   },
   {
     slug: 'public_health',
-    name: 'Public Health',
+    name: 'Public health',
     icon: '🏥',
-    description: 'Hospitals, disease, sanitation',
+    description: 'Clinics, sanitation, disease risks',
   },
   {
     slug: 'security',
-    name: 'Security',
+    name: 'Community safety',
     icon: '🔒',
-    description: 'Crime, safety concerns',
+    description: 'Unsafe areas, lighting, policing gaps',
   },
   {
     slug: 'education',
     name: 'Education',
     icon: '🏫',
-    description: 'Schools, facilities',
+    description: 'Public schools and their facilities',
   },
   {
     slug: 'environment',
     name: 'Environment',
     icon: '🌍',
-    description: 'Flooding, erosion, pollution',
+    description: 'Flooding, erosion, dumping, pollution',
   },
   {
     slug: 'other',
-    name: 'Other',
+    name: 'Other issues',
     icon: '❓',
-    description: 'Other community issues',
+    description: 'Other shared community problems',
   },
 ]
 
@@ -372,552 +384,687 @@ export default function ReportPage() {
     }
   }
 
+  const STEP_LABELS: Record<(typeof STEP_ORDER)[number], string> = {
+    category: 'Category',
+    details: 'Details',
+    location: 'Location',
+    photos: 'Photos',
+    similar: 'Review',
+  }
+  const STEP_TITLES: Record<(typeof STEP_ORDER)[number], string> = {
+    category: 'What kind of problem is it?',
+    details: 'Describe the problem',
+    location: 'Where is it?',
+    photos: 'Add photos (optional)',
+    similar: similarIssues.length > 0 ? 'Has this already been reported?' : 'Check and submit',
+  }
+
   if (isDisaspora === true) {
     return (
-      <div className="px-4 md:px-6 max-w-2xl py-16 text-center">
-        <div className="text-5xl mb-4">👁️</div>
-        <h1 className="text-xl font-bold text-gray-900 mb-2">Diaspora Mode</h1>
-        <p className="text-gray-500 text-sm leading-relaxed mb-6">
-          As a diaspora user, you can watch and share community issues but
-          cannot submit reports. Only residents of the affected LGA can report
-          issues.
-        </p>
-        <button
-          onClick={() => router.push('/explore')}
-          className="bg-[#177353] text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors"
-        >
-          Browse Issues
-        </button>
+      <div className="app-content">
+        <div className="panel mx-auto max-w-xl p-8 text-center">
+          <span className="icon-tile mx-auto h-12 w-12">
+            <Eye size={22} strokeWidth={1.75} aria-hidden="true" />
+          </span>
+          <h1 className="mt-5 text-2xl">Reporting is for residents</h1>
+          <p className="mt-3 leading-relaxed text-ink-2">
+            Your account is in diaspora mode. You can watch and share issues,
+            but only residents of an LGA can report problems there. If you now
+            live in Nigeria, turn off diaspora mode in your account.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button
+              onClick={() => router.push('/explore')}
+              className="button button-primary"
+            >
+              Browse public reports
+            </button>
+            <button
+              onClick={() => router.push('/profile')}
+              className="button button-secondary"
+            >
+              Account settings
+            </button>
+          </div>
+        </div>
       </div>
     )
   }
 
   if (step === 'success') {
     return (
-      <div className="px-4 md:px-6 max-w-2xl py-16 text-center">
-        <div className="text-6xl mb-4">{queuedOffline ? '📬' : '✅'}</div>
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">
-          {queuedOffline
-            ? "Report Saved — You're Offline"
-            : 'Report Submitted!'}
-        </h1>
-        <p className="text-gray-500 mb-8 text-sm leading-relaxed">
-          {queuedOffline
-            ? 'Your report has been saved on this device. It will be submitted automatically the next time you have an internet connection — keep this tab open and stay signed in. Failed reports stay available for retry.'
-            : 'Your report has been recorded. As more people from your community report this issue, it will gain visibility and escalate to the right authorities.'}
-        </p>
-        <div className="flex flex-col gap-3">
-          {!queuedOffline && createdIssueId && (
-            <button
-              onClick={() => router.push(`/issues/${createdIssueId}`)}
-              className="w-full bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors"
-            >
-              View Issue
-            </button>
-          )}
-          <button
-            onClick={() => router.push('/dashboard')}
-            className="w-full bg-gray-100 text-gray-700 py-3 rounded-xl font-semibold text-sm hover:bg-gray-200 transition-colors"
+      <div className="app-content">
+        <div className="panel mx-auto max-w-xl overflow-hidden">
+          <div
+            className={`px-8 py-8 text-center ${queuedOffline ? 'bg-[var(--warning-bg)]' : 'bg-brand-tint'}`}
           >
-            Back to Dashboard
-          </button>
+            <span
+              className={`mx-auto grid h-12 w-12 place-items-center rounded-full text-white ${queuedOffline ? 'bg-[var(--st-resolved-dot)]' : 'bg-brand'}`}
+            >
+              {queuedOffline ? (
+                <CloudOff size={22} aria-hidden="true" />
+              ) : (
+                <Check size={24} aria-hidden="true" />
+              )}
+            </span>
+            <h1 className="mt-4 text-2xl">
+              {queuedOffline
+                ? 'Saved on this device'
+                : 'Your report has been recorded'}
+            </h1>
+          </div>
+          <div className="p-8">
+            <p className="leading-relaxed text-ink-2">
+              {queuedOffline
+                ? 'You’re offline, so your report is saved on this device. It will be sent automatically the next time you’re connected. Keep this tab open and stay signed in. Failed reports stay available to retry.'
+                : 'It is now part of the public record for your LGA. As more residents back it, it gains visibility. At 50 reports it is flagged high priority for the responsible agency.'}
+            </p>
+            {!queuedOffline && (
+              <ol className="mt-6 space-y-3 border-t border-line pt-5 text-[14.5px] text-ink-2">
+                <li className="flex gap-3">
+                  <span className="mono text-ink-3">01</span> Share the issue
+                  with neighbours who live with it.
+                </li>
+                <li className="flex gap-3">
+                  <span className="mono text-ink-3">02</span> We’ll notify you
+                  when it is escalated or an agency responds.
+                </li>
+                <li className="flex gap-3">
+                  <span className="mono text-ink-3">03</span> If it’s marked
+                  fixed, you’ll be asked to confirm.
+                </li>
+              </ol>
+            )}
+            <div className="mt-7 flex flex-wrap gap-3">
+              {!queuedOffline && createdIssueId && (
+                <button
+                  onClick={() => router.push(`/issues/${createdIssueId}`)}
+                  className="button button-primary"
+                >
+                  View the issue
+                </button>
+              )}
+              <button
+                onClick={() => router.push('/dashboard')}
+                className="button button-secondary"
+              >
+                Back to overview
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     )
   }
 
+  const current = step as (typeof STEP_ORDER)[number]
+
   return (
     <div className="app-content">
-      <div className="flex gap-8 items-start">
-        {/* Form */}
-        <div className="flex-1 min-w-0 max-w-xl">
-          {/* Header + progress */}
-          <div className="flex items-center gap-3 mb-6">
-            <button
-              aria-label="Go back one step"
-              onClick={goBack}
-              className="p-2 -ml-2 rounded-full hover:bg-gray-100 transition-colors"
-            >
-              <ArrowLeft size={20} className="text-gray-600" />
-            </button>
-            <div className="flex-1">
-              <p className="eyebrow">Your voice makes a difference</p>
-              <h1 className="text-3xl font-semibold mt-2">Report an issue.</h1>
-              <p className="mt-3 text-sm text-[#52635B]">
-                Step {stepIndex + 1} of 5 ·{' '}
-                {
-                  (
-                    {
-                      category: 'Choose a category',
-                      details: 'Describe the issue',
-                      location: 'Add a location',
-                      photos: 'Optional evidence',
-                      similar: 'Review & submit',
-                    } as Record<string, string>
-                  )[step]
-                }
-              </p>
-              <div className="flex gap-1 mt-1.5">
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <div
-                    key={i}
-                    className={`h-1 rounded-full flex-1 transition-colors ${i < stepIndex ? 'bg-[#177353]' : i === stepIndex ? 'bg-[#177353]' : 'bg-gray-200'}`}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
+      <div className="mb-6">
+        <button
+          type="button"
+          onClick={goBack}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 underline underline-offset-4 hover:text-ink"
+        >
+          <ArrowLeft size={15} aria-hidden="true" />
+          {step === 'category' ? 'Cancel' : 'Back'}
+        </button>
+        <p className="eyebrow mt-5">Report an issue</p>
+        <h1 className="mt-1.5 text-[clamp(24px,2.6vw,30px)]">
+          {STEP_TITLES[current]}
+        </h1>
+      </div>
 
+      {/* Stepper */}
+      <ol
+        className="mb-7 grid grid-cols-5 gap-2"
+        aria-label={`Step ${stepIndex + 1} of 5`}
+      >
+        {STEP_ORDER.map((key, i) => {
+          const state =
+            i < stepIndex ? 'done' : i === stepIndex ? 'current' : 'todo'
+          return (
+            <li
+              key={key}
+              aria-current={state === 'current' ? 'step' : undefined}
+            >
+              <span
+                className={`block h-1 rounded-full ${state === 'todo' ? 'bg-canvas-2' : 'bg-brand'}`}
+                aria-hidden="true"
+              />
+              <span
+                className={`mt-2 flex items-center gap-1.5 text-[13px] ${state === 'current' ? 'font-semibold text-ink' : state === 'done' ? 'text-ink-2' : 'text-ink-3'}`}
+              >
+                <span className="mono hidden sm:inline">{i + 1}.</span>
+                {STEP_LABELS[key]}
+                {state === 'done' && (
+                  <Check
+                    size={13}
+                    className="text-brand"
+                    aria-label="complete"
+                  />
+                )}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0">
           {draftMessage && (
-            <p role="status" className="mb-5 text-xs text-[#52635B]">
-              {draftMessage}
+            <p role="status" className="mb-4 flex items-center gap-2 text-[13.5px] text-ink-3">
+              <Save size={14} aria-hidden="true" /> {draftMessage}
             </p>
           )}
-          <div className="mb-6 rounded-xl border border-[#DDE5DC] bg-[#EDF2E8] p-4 text-sm leading-6 text-[#52635B]">
-            Reports, photos, and the issue location are public. Avoid faces,
-            personal contact details, and home addresses. For immediate danger,
-            contact the relevant emergency service directly; Grassruts is not an
-            emergency response service.
-          </div>
-          {/* Step 1: Category */}
-          {step === 'category' && (
-            <div>
-              <h2 className="text-base font-semibold text-gray-900 mb-1">
-                What type of issue is this?
-              </h2>
-              <p className="text-sm text-gray-500 mb-4">
-                Select the category that best describes the problem.
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                {CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.slug}
-                    onClick={() => selectCategory(cat)}
-                    className="flex flex-col items-start gap-1 p-4 bg-white border border-gray-100 rounded-2xl hover:border-[#177353] hover:bg-green-50 transition-all text-left"
-                  >
-                    <span className="text-2xl">{cat.icon}</span>
-                    <span className="text-sm font-semibold text-gray-900">
-                      {cat.name}
-                    </span>
-                    <span className="text-xs text-gray-500 leading-tight">
-                      {cat.description}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
-          {/* Step 2: Details */}
-          {step === 'details' && (
-            <div>
-              <div className="flex items-center gap-2 mb-4 bg-white border border-gray-100 rounded-xl px-3 py-2">
-                <span className="text-xl">{form.category_icon}</span>
-                <span className="text-sm font-medium text-gray-600">
-                  {form.category_name}
-                </span>
-              </div>
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Issue Title *
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Collapsed bridge on Badagry Expressway"
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent"
-                    value={form.title}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, title: e.target.value }))
-                    }
-                  />
-                  {errors.title && (
-                    <p className="text-red-500 text-xs mt-1">{errors.title}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Describe the Problem *
-                  </label>
-                  <textarea
-                    rows={5}
-                    placeholder="Describe the issue in detail. What happened? How long has it been a problem? Who does it affect?"
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent resize-none"
-                    value={form.description}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, description: e.target.value }))
-                    }
-                  />
-                  {errors.description && (
-                    <p className="text-red-500 text-xs mt-1">
-                      {errors.description}
-                    </p>
-                  )}
-                  <p className="text-xs text-gray-500 mt-1">
-                    {form.description.length} characters (min 20)
-                  </p>
-                </div>
-                <button
-                  onClick={() => {
-                    if (validateDetails()) setStep('location')
-                  }}
-                  className="w-full bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors"
-                >
-                  Next: Location
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Step 3: Location */}
-          {step === 'location' && (
-            <div>
-              <h2 className="text-base font-semibold text-gray-900 mb-1">
-                Where is this issue?
-              </h2>
-              <p className="text-sm text-gray-500 mb-4">
-                Help us pinpoint the location so authorities know exactly where
-                to go.
-              </p>
-              <div className="space-y-4">
-                <button
-                  onClick={detectLocation}
-                  disabled={locating}
-                  className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-[#177353] text-[#177353] py-4 rounded-xl font-semibold text-sm hover:bg-green-50 transition-colors disabled:opacity-60"
-                >
-                  {locating ? (
-                    <Loader2 size={18} className="animate-spin" />
-                  ) : (
-                    <MapPin size={18} />
-                  )}
-                  {locating
-                    ? 'Detecting location...'
-                    : form.lat
-                      ? '✓ Location detected — tap to update'
-                      : 'Use My Current Location'}
-                </button>
-                {form.lat && (
-                  <p className="text-xs text-center text-green-700 bg-green-50 rounded-lg p-2">
-                    GPS acquired: {form.lat.toFixed(5)}, {form.lng?.toFixed(5)}
-                  </p>
-                )}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Street Address / Landmark
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Near Shoprite, Ikeja"
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent"
-                    value={form.address}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, address: e.target.value }))
-                    }
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Community / Ward
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Agbara, Ward 3"
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent"
-                    value={form.community}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, community: e.target.value }))
-                    }
-                  />
-                </div>
-                <button
-                  onClick={() => setStep('photos')}
-                  className="w-full bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors"
-                >
-                  Next: Add Photos
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Step 4: Photos */}
-          {step === 'photos' && (
-            <div>
-              <h2 className="text-base font-semibold text-gray-900 mb-1">
-                Add Photo Evidence
-              </h2>
-              <p className="text-sm text-gray-500 mb-4">
-                Add up to 3 photos of the issue. We reduce file sizes and remove
-                photo metadata before uploading. (Optional)
-              </p>
-              <div className="space-y-4">
-                {form.photo_urls.length < 3 && (
-                  <button
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploading}
-                    className="w-full flex flex-col items-center justify-center gap-2 border-2 border-dashed border-gray-200 py-8 rounded-2xl text-gray-500 hover:border-[#177353] hover:text-[#177353] transition-colors disabled:opacity-60"
-                  >
-                    {uploading ? (
-                      <Loader2 size={24} className="animate-spin" />
-                    ) : (
-                      <Camera size={24} />
-                    )}
-                    <span className="text-sm font-medium">
-                      {uploading ? 'Uploading...' : 'Tap to add photos'}
-                    </span>
-                    <span className="text-xs">
-                      {form.photo_urls.length}/3 photos added
-                    </span>
-                  </button>
-                )}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  className="hidden"
-                  onChange={handlePhotoSelect}
-                />
-                {form.photo_urls.length > 0 && (
-                  <div className="grid grid-cols-3 gap-2">
-                    {form.photo_urls.map((url) => (
-                      <div key={url} className="relative aspect-square">
-                        <Image
-                          unoptimized
-                          width={400}
-                          height={400}
-                          src={url}
-                          alt="Evidence"
-                          className="w-full h-full object-cover rounded-xl"
-                        />
+          <div className="panel">
+            <div className="panel-body sm:p-7">
+              {/* Step 1: Category */}
+              {step === 'category' && (
+                <fieldset>
+                  <legend className="text-ink-2">
+                    Choose the category that best fits. This helps identify the
+                    responsible authority.
+                  </legend>
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                    {CATEGORIES.map((cat) => {
+                      const selected = form.category_slug === cat.slug
+                      return (
                         <button
-                          aria-label="Remove this photo"
-                          onClick={() => removePhoto(url)}
-                          className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-0.5"
+                          key={cat.slug}
+                          type="button"
+                          onClick={() => selectCategory(cat)}
+                          aria-pressed={selected}
+                          className={`flex items-start gap-3 rounded-[6px] border p-4 text-left transition-colors ${
+                            selected
+                              ? 'border-brand bg-brand-tint ring-1 ring-brand'
+                              : 'border-line-strong bg-white hover:border-ink-3 hover:bg-canvas'
+                          }`}
                         >
-                          <X size={12} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {errors.photos && (
-                  <p className="text-red-500 text-xs">{errors.photos}</p>
-                )}
-                <button
-                  onClick={goToSimilar}
-                  disabled={loadingSimilar || uploading}
-                  className="w-full bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  {loadingSimilar
-                    ? 'Checking for similar issues...'
-                    : 'Continue'}
-                </button>
-                {!loadingSimilar && !uploading && (
-                  <button
-                    onClick={goToSimilar}
-                    className="w-full text-sm text-gray-500 hover:text-gray-600 py-1"
-                  >
-                    Skip — no photos
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Step 5: Similar issues / Review */}
-          {step === 'similar' && (
-            <div>
-              {similarIssues.length > 0 ? (
-                <>
-                  <h2 className="text-base font-semibold text-gray-900 mb-1">
-                    Similar Issues Found
-                  </h2>
-                  <p className="text-sm text-gray-500 mb-4">
-                    We found {similarIssues.length} existing issue
-                    {similarIssues.length > 1 ? 's' : ''} in your area with the
-                    same category. Is your problem already reported?
-                  </p>
-                  <div className="space-y-3 mb-4">
-                    {similarIssues.map((issue) => (
-                      <div
-                        key={issue.id}
-                        className="bg-white border border-gray-100 rounded-2xl p-4"
-                      >
-                        <div className="flex items-start justify-between gap-2 mb-1">
-                          <h3 className="font-semibold text-gray-900 text-sm leading-snug flex-1">
-                            {issue.title}
-                          </h3>
-                          <span className="text-xs text-[#177353] font-semibold shrink-0">
-                            {issue.report_count} reports
+                          <CategoryIcon slug={cat.slug} tile size={18} />
+                          <span>
+                            <span className="block font-semibold text-ink">
+                              {cat.name}
+                            </span>
+                            <span className="mt-0.5 block text-[13.5px] leading-snug text-ink-2">
+                              {cat.description}
+                            </span>
                           </span>
-                        </div>
-                        <p className="text-xs text-gray-500 mb-3 line-clamp-2">
-                          {issue.description}
-                        </p>
-                        <button
-                          onClick={() => joinIssue(issue.id)}
-                          disabled={submitting}
-                          className="w-full bg-[#177353] text-white py-2.5 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors disabled:opacity-60"
-                        >
-                          {submitting
-                            ? 'Adding your report...'
-                            : 'Yes, this is the same issue — add my report'}
                         </button>
-                      </div>
-                    ))}
+                      )
+                    })}
+                  </div>
+                </fieldset>
+              )}
+
+              {/* Step 2: Details */}
+              {step === 'details' && (
+                <div className="space-y-6">
+                  <p className="flex items-center gap-2 text-[14px] text-ink-2">
+                    <CategoryIcon slug={form.category_slug} size={16} />
+                    {form.category_name}
+                    <button
+                      type="button"
+                      onClick={() => setStep('category')}
+                      className="prose-link ml-1 text-[13.5px]"
+                    >
+                      Change
+                    </button>
+                  </p>
+                  <div
+                    className="field"
+                    data-invalid={errors.title ? 'true' : undefined}
+                  >
+                    <label htmlFor="report-title" className="field-label">
+                      Give the issue a short title
+                    </label>
+                    <span id="title-hint" className="field-hint">
+                      Name the problem and the place, so neighbours can
+                      recognise it.
+                    </span>
+                    {errors.title && (
+                      <span className="field-error">{errors.title}</span>
+                    )}
+                    <input
+                      id="report-title"
+                      type="text"
+                      aria-describedby="title-hint"
+                      aria-invalid={!!errors.title}
+                      placeholder="e.g. Collapsed culvert on Old Ife Road"
+                      className="input"
+                      value={form.title}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, title: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div
+                    className="field"
+                    data-invalid={errors.description ? 'true' : undefined}
+                  >
+                    <label htmlFor="report-description" className="field-label">
+                      What is the problem?
+                    </label>
+                    <span id="desc-hint" className="field-hint">
+                      Say what is wrong, how long it has been happening, and who
+                      it affects. At least 20 characters.
+                    </span>
+                    {errors.description && (
+                      <span className="field-error">{errors.description}</span>
+                    )}
+                    <textarea
+                      id="report-description"
+                      rows={6}
+                      aria-describedby="desc-hint desc-count"
+                      aria-invalid={!!errors.description}
+                      placeholder="e.g. The culvert collapsed during the June rains. Cars now drive through the market to get around it, and children crossing to school are at risk."
+                      className="textarea"
+                      value={form.description}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, description: e.target.value }))
+                      }
+                    />
+                    <span id="desc-count" className="mono text-[12.5px] text-ink-3">
+                      {form.description.length} characters
+                    </span>
                   </div>
                   <button
-                    onClick={submitNewIssue}
-                    disabled={submitting}
-                    className="w-full border border-gray-200 text-gray-700 py-3 rounded-xl font-semibold text-sm hover:bg-gray-50 transition-colors disabled:opacity-60"
+                    type="button"
+                    onClick={() => {
+                      if (validateDetails()) setStep('location')
+                    }}
+                    className="button button-primary"
                   >
-                    No, this is a different problem
+                    Continue
                   </button>
-                  {submitError && (
-                    <div className="bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl p-3 mt-4">
-                      {submitError}
-                    </div>
-                  )}
-                </>
-              ) : (
-                <>
-                  <h2 className="text-base font-semibold text-gray-900 mb-1">
-                    Ready to Submit
-                  </h2>
-                  <p className="text-sm text-gray-500 mb-4">
-                    No similar issues found in your area. You&apos;ll be the
-                    first to report this.
+                </div>
+              )}
+
+              {/* Step 3: Location */}
+              {step === 'location' && (
+                <div className="space-y-6">
+                  <p className="text-ink-2">
+                    Precise locations help agencies find the problem. Your
+                    report will be filed in your registered LGA.
                   </p>
-                  <div className="bg-white border border-gray-100 rounded-2xl p-4 mb-6 space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xl">{form.category_icon}</span>
-                      <span className="text-sm font-medium text-gray-600">
-                        {form.category_name}
-                      </span>
-                    </div>
-                    <h3 className="font-semibold text-gray-900 text-sm">
-                      {form.title}
-                    </h3>
-                    <p className="text-sm text-gray-500 line-clamp-3">
-                      {form.description}
-                    </p>
-                    {form.address && (
-                      <p className="text-xs text-gray-500 flex items-center gap-1">
-                        <MapPin size={11} /> {form.address}
+                  <div>
+                    <button
+                      type="button"
+                      onClick={detectLocation}
+                      disabled={locating}
+                      className="button button-secondary"
+                    >
+                      {locating ? (
+                        <Loader2 size={17} className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <LocateFixed size={17} aria-hidden="true" />
+                      )}
+                      {locating
+                        ? 'Finding your location…'
+                        : form.lat
+                          ? 'Update my location'
+                          : 'Use my current location'}
+                    </button>
+                    {form.lat && (
+                      <p className="alert-success mt-3 flex items-center gap-2">
+                        <MapPin size={15} aria-hidden="true" />
+                        Location captured:{' '}
+                        <span className="mono">
+                          {form.lat.toFixed(5)}, {form.lng?.toFixed(5)}
+                        </span>
                       </p>
                     )}
-                    {form.photo_urls.length > 0 && (
-                      <div className="flex gap-2">
-                        {form.photo_urls.map((url) => (
+                  </div>
+                  <div className="field">
+                    <label htmlFor="report-address" className="field-label">
+                      Street address or nearest landmark{' '}
+                      <span className="field-optional">(optional)</span>
+                    </label>
+                    <span className="field-hint">
+                      Don’t include a private home address.
+                    </span>
+                    <input
+                      id="report-address"
+                      type="text"
+                      placeholder="e.g. Beside Oja Oba market gate"
+                      className="input"
+                      value={form.address}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, address: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="report-community" className="field-label">
+                      Community or ward{' '}
+                      <span className="field-optional">(optional)</span>
+                    </label>
+                    <input
+                      id="report-community"
+                      type="text"
+                      placeholder="e.g. Agbara, Ward 3"
+                      className="input max-w-md"
+                      value={form.community}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, community: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStep('photos')}
+                    className="button button-primary"
+                  >
+                    Continue
+                  </button>
+                </div>
+              )}
+
+              {/* Step 4: Photos */}
+              {step === 'photos' && (
+                <div className="space-y-6">
+                  <p className="text-ink-2">
+                    Up to 3 photos. We shrink them and remove location
+                    metadata before upload. Photos are public, so avoid faces,
+                    number plates and private documents.
+                  </p>
+                  {form.photo_urls.length < 3 && (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploading}
+                      className="flex w-full flex-col items-center justify-center gap-2 rounded-[6px] border-2 border-dashed border-line-strong bg-canvas py-10 text-ink-2 transition-colors hover:border-brand hover:text-brand disabled:opacity-60"
+                    >
+                      {uploading ? (
+                        <Loader2 size={24} className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Camera size={24} strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                      <span className="font-semibold">
+                        {uploading ? 'Uploading…' : 'Choose photos'}
+                      </span>
+                      <span className="mono text-[12.5px] text-ink-3">
+                        {form.photo_urls.length} of 3 added · JPEG, PNG or WebP
+                      </span>
+                    </button>
+                  )}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    className="hidden"
+                    onChange={handlePhotoSelect}
+                  />
+                  {form.photo_urls.length > 0 && (
+                    <div className="grid grid-cols-3 gap-3">
+                      {form.photo_urls.map((url, i) => (
+                        <div
+                          key={url}
+                          className="relative aspect-square overflow-hidden rounded-[4px] border border-line"
+                        >
                           <Image
                             unoptimized
-                            width={64}
-                            height={64}
-                            key={url}
+                            width={400}
+                            height={400}
                             src={url}
-                            alt="Evidence"
-                            className="w-16 h-16 object-cover rounded-lg"
+                            alt={`Photo ${i + 1}`}
+                            className="h-full w-full object-cover"
                           />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  {submitError && (
-                    <div className="bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl p-3 mb-4">
-                      {submitError}
+                          <button
+                            type="button"
+                            aria-label={`Remove photo ${i + 1}`}
+                            onClick={() => removePhoto(url)}
+                            className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-[4px] bg-ink/75 text-white hover:bg-ink"
+                          >
+                            <X size={15} aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   )}
-                  <button
-                    onClick={submitNewIssue}
-                    disabled={submitting}
-                    className="w-full bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-                  >
-                    {submitting ? 'Submitting...' : 'Submit Report'}
-                  </button>
-                </>
+                  {errors.photos && (
+                    <p role="alert" className="alert-error">
+                      {errors.photos}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-4">
+                    <button
+                      type="button"
+                      onClick={goToSimilar}
+                      disabled={loadingSimilar || uploading}
+                      className="button button-primary"
+                    >
+                      {loadingSimilar
+                        ? 'Checking for similar issues…'
+                        : 'Continue'}
+                    </button>
+                    {!loadingSimilar &&
+                      !uploading &&
+                      form.photo_urls.length === 0 && (
+                        <button
+                          type="button"
+                          onClick={goToSimilar}
+                          className="prose-link text-[15px]"
+                        >
+                          Skip, continue without photos
+                        </button>
+                      )}
+                  </div>
+                </div>
+              )}
+
+              {/* Step 5: Similar issues / Review */}
+              {step === 'similar' && (
+                <div>
+                  {similarIssues.length > 0 ? (
+                    <>
+                      <p className="text-ink-2">
+                        We found {similarIssues.length} open issue
+                        {similarIssues.length > 1 ? 's' : ''} in your LGA in the
+                        same category. If one matches, back it instead. One
+                        issue with many residents behind it carries more weight.
+                      </p>
+                      <ul className="mt-5 space-y-3">
+                        {similarIssues.map((issue) => (
+                          <li
+                            key={issue.id}
+                            className="rounded-[6px] border border-line p-4"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <p className="font-semibold leading-snug text-ink">
+                                {issue.title}
+                              </p>
+                              <span className="mono shrink-0 text-[12.5px] text-ink-2">
+                                {issue.report_count} report
+                                {issue.report_count === 1 ? '' : 's'}
+                              </span>
+                            </div>
+                            <p className="mt-1 line-clamp-2 text-[14px] text-ink-2">
+                              {issue.description}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => joinIssue(issue.id)}
+                              disabled={submitting}
+                              className="button button-primary button-sm mt-3"
+                            >
+                              {submitting
+                                ? 'Adding your report…'
+                                : 'This is my issue — back it'}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="mt-6 border-t border-line pt-5">
+                        <button
+                          type="button"
+                          onClick={submitNewIssue}
+                          disabled={submitting}
+                          className="button button-secondary"
+                        >
+                          None of these — submit a new issue
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-ink-2">
+                        No similar open issues were found in your LGA. Check
+                        your report before submitting. It will be screened by
+                        moderation and then published.
+                      </p>
+                      <dl className="mt-5 divide-y divide-line rounded-[6px] border border-line text-[14.5px]">
+                        {[
+                          {
+                            k: 'Category',
+                            v: (
+                              <span className="flex items-center gap-1.5">
+                                <CategoryIcon slug={form.category_slug} size={15} />
+                                {form.category_name}
+                              </span>
+                            ),
+                            to: 'category' as const,
+                          },
+                          { k: 'Title', v: form.title, to: 'details' as const },
+                          {
+                            k: 'Description',
+                            v: (
+                              <span className="line-clamp-3 whitespace-pre-wrap">
+                                {form.description}
+                              </span>
+                            ),
+                            to: 'details' as const,
+                          },
+                          {
+                            k: 'Location',
+                            v:
+                              [form.address, form.community]
+                                .filter(Boolean)
+                                .join(' · ') ||
+                              (form.lat ? 'GPS location captured' : 'Your registered LGA'),
+                            to: 'location' as const,
+                          },
+                          {
+                            k: 'Photos',
+                            v: form.photo_urls.length ? (
+                              <span className="flex gap-2">
+                                {form.photo_urls.map((url, i) => (
+                                  <Image
+                                    unoptimized
+                                    width={56}
+                                    height={56}
+                                    key={url}
+                                    src={url}
+                                    alt={`Photo ${i + 1}`}
+                                    className="h-14 w-14 rounded-[4px] object-cover"
+                                  />
+                                ))}
+                              </span>
+                            ) : (
+                              'None'
+                            ),
+                            to: 'photos' as const,
+                          },
+                        ].map((row) => (
+                          <div
+                            key={row.k}
+                            className="grid gap-1 px-4 py-3 sm:grid-cols-[130px_1fr_auto] sm:gap-4"
+                          >
+                            <dt className="text-ink-3">{row.k}</dt>
+                            <dd className="min-w-0 text-ink">{row.v}</dd>
+                            <dd>
+                              <button
+                                type="button"
+                                onClick={() => setStep(row.to)}
+                                className="prose-link text-[13.5px]"
+                              >
+                                Change
+                                <span className="sr-only"> {row.k.toLowerCase()}</span>
+                              </button>
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <button
+                        type="button"
+                        onClick={submitNewIssue}
+                        disabled={submitting}
+                        className="button button-primary mt-6"
+                      >
+                        {submitting ? 'Submitting…' : 'Submit report'}
+                      </button>
+                    </>
+                  )}
+                  {submitError && (
+                    <p role="alert" className="alert-error mt-4">
+                      {submitError}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
-          )}
-        </div>
-        {/* end form */}
-
-        {/* Right panel — desktop only */}
-        <aside className="hidden lg:block w-72 shrink-0 space-y-4 sticky top-20">
-          {/* How it works */}
-          <div className="bg-white border border-gray-100 rounded-2xl p-5">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
-              How it works
-            </h3>
-            <ol className="space-y-4">
-              {[
-                {
-                  n: '1',
-                  title: 'You report an issue',
-                  desc: 'Describe the problem with photos and your location.',
-                },
-                {
-                  n: '2',
-                  title: 'Community backs it',
-                  desc: 'Neighbours who see the same problem add their report.',
-                },
-                {
-                  n: '3',
-                  title: 'Your issue gains visibility',
-                  desc: 'At 50 reports the issue is highlighted as high priority. Follow its timeline for any official response.',
-                },
-              ].map(({ n, title, desc }) => (
-                <li key={n} className="flex gap-3">
-                  <div className="w-6 h-6 rounded-full bg-[#E8F5EE] text-[#177353] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                    {n}
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-800">{title}</p>
-                    <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
-                      {desc}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
           </div>
+        </div>
 
-          {/* Tips */}
-          <div className="bg-white border border-gray-100 rounded-2xl p-5">
-            <h3 className="text-sm font-semibold text-gray-900 mb-3">
-              Tips for a strong report
-            </h3>
-            <ul className="space-y-2.5">
+        {/* Guidance */}
+        <aside className="space-y-4 lg:sticky lg:top-24">
+          <section className="callout callout-warning text-[14px]">
+            <p className="font-semibold text-ink">Not for emergencies</p>
+            <p className="mt-1">
+              If anyone is in immediate danger, call <strong>112</strong>.
+              Grassruts is a public record, not an emergency service.
+            </p>
+          </section>
+          <section className="panel" aria-labelledby="tips-heading">
+            <div className="panel-header">
+              <h2 id="tips-heading">A good report</h2>
+            </div>
+            <ul className="panel-body space-y-3">
               {[
-                'Be specific — include street name or nearest landmark',
-                'Say how long the problem has existed',
-                'Mention who it affects (school children, commuters, etc.)',
-                'Show the problem clearly without including faces or private information',
+                'Names the road, landmark or facility',
+                'Says how long the problem has existed',
+                'Says who is affected, e.g. pupils or traders',
+                'Shows the problem without faces or private details',
               ].map((tip) => (
                 <li
                   key={tip}
-                  className="flex gap-2 text-xs text-gray-500 leading-relaxed"
+                  className="flex gap-2.5 text-[14px] leading-relaxed text-ink-2"
                 >
-                  <span className="text-[#177353] mt-0.5 shrink-0">✓</span>
+                  <Check
+                    size={16}
+                    className="mt-0.5 shrink-0 text-brand"
+                    aria-hidden="true"
+                  />
                   {tip}
                 </li>
               ))}
             </ul>
-          </div>
-
-          {/* Threshold reminder */}
-          <div className="bg-[#E8F5EE] border border-[#177353]/20 rounded-2xl p-4">
-            <p className="text-xs font-semibold text-[#177353] mb-1">
-              Community support builds visibility
-            </p>
-            <p className="text-xs text-gray-600 leading-relaxed">
-              When 50 residents from the same area report the same issue, it is
-              marked as high priority. This does not guarantee an official
-              response.
-            </p>
-          </div>
+          </section>
+          <section className="panel" aria-labelledby="after-heading">
+            <div className="panel-header">
+              <h2 id="after-heading">What happens next</h2>
+            </div>
+            <ol className="panel-body space-y-3 text-[14px] leading-relaxed text-ink-2">
+              <li className="flex gap-3">
+                <span className="mono text-ink-3">01</span>
+                Moderation checks it is a shared community issue.
+              </li>
+              <li className="flex gap-3">
+                <span className="mono text-ink-3">02</span>
+                Neighbours in your LGA can back it. At 50 it’s flagged high
+                priority.
+              </li>
+              <li className="flex gap-3">
+                <span className="mono text-ink-3">03</span>
+                Agency updates and verification appear on its public timeline.
+              </li>
+            </ol>
+          </section>
         </aside>
       </div>
-      {/* end flex */}
     </div>
   )
 }

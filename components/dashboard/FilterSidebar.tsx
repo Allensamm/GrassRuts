@@ -24,6 +24,7 @@ export default function FilterSidebar({
       <label>
         Status
         <select
+          className="select min-h-10 text-[15px] font-normal"
           value={activeStatuses[0] || ''}
           onChange={(e) => update('status', e.target.value)}
         >
@@ -38,6 +39,7 @@ export default function FilterSidebar({
       <label>
         Category
         <select
+          className="select min-h-10 text-[15px] font-normal"
           value={activeCategories[0] || ''}
           onChange={(e) => update('category', e.target.value)}
         >
@@ -52,6 +54,7 @@ export default function FilterSidebar({
       <label>
         Sort by
         <select
+          className="select min-h-10 text-[15px] font-normal"
           value={params.get('sort') || 'recent'}
           onChange={(e) => update('sort', e.target.value)}
         >
@@ -64,7 +67,7 @@ export default function FilterSidebar({
         params.get('q')) && (
         <button
           onClick={() => router.push(pathname)}
-          className="button button-secondary"
+          className="button button-ghost min-h-10 underline underline-offset-4"
         >
           Clear filters
         </button>

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Bell, Search } from 'lucide-react'
 import { Brand } from './Brand'
+
 interface Props {
   profile: {
     id: string
@@ -11,63 +12,84 @@ interface Props {
   }
   unreadNotifications: number
 }
+
 export default function AppHeader({ profile, unreadNotifications }: Props) {
   const pathname = usePathname()
   const initials = profile.full_name
     .split(' ')
+    .filter(Boolean)
     .map((n) => n[0])
     .join('')
     .slice(0, 2)
     .toUpperCase()
+  const searchesDashboard = pathname === '/dashboard'
   return (
     <header className="app-header">
       <div className="md:hidden">
         <Brand />
       </div>
-      <p className="hidden md:block text-sm text-[#52635B]">
-        A shared record. A stronger community.
-      </p>
-      <div className="flex items-center gap-3">
-        <Link
-          href="/notifications"
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[#DDE5DC] relative"
-          aria-label={
-            unreadNotifications
-              ? `${unreadNotifications} unread updates`
-              : 'Updates'
-          }
-        >
-          <Bell size={19} />
-          {unreadNotifications > 0 && (
-            <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#B85032]" />
-          )}
-        </Link>
-        <Link
-          href="/profile"
-          className="grid h-11 w-11 place-items-center rounded-full bg-[#E8EED9] text-sm font-semibold text-[#183D2E]"
-          aria-label={`Account for ${profile.full_name}`}
-        >
-          {initials}
-        </Link>
-      </div>
       <form
-        action={pathname === '/dashboard' ? '/dashboard' : '/explore'}
-        className="relative w-full md:order-none md:ml-auto md:mr-4 md:max-w-xs md:w-auto md:flex-1"
+        action={searchesDashboard ? '/dashboard' : '/explore'}
+        role="search"
+        className="relative order-last w-full md:order-none md:max-w-md md:flex-1"
       >
         <Search
           size={17}
-          className="absolute left-3 top-3.5 text-[#637268]"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3"
           aria-hidden="true"
         />
         <input
           type="search"
           name="q"
-          aria-label="Search community issues"
-          placeholder="Search community issues…"
+          aria-label={
+            searchesDashboard
+              ? 'Search reports in your area'
+              : 'Search all public reports'
+          }
+          placeholder={
+            searchesDashboard
+              ? 'Search reports in your area'
+              : 'Search all public reports'
+          }
           maxLength={100}
-          className="w-full rounded-xl border border-[#DDE5DC] bg-[#F7F8F2] py-2.5 pl-10 pr-3 text-sm"
+          className="input min-h-10 bg-canvas pl-10 text-[15px]"
         />
       </form>
+      <div className="flex items-center gap-2">
+        <Link
+          href="/notifications"
+          className="relative grid h-10 w-10 place-items-center rounded-[6px] border border-line text-ink-2 hover:border-line-strong hover:text-ink"
+          aria-label={
+            unreadNotifications
+              ? `Updates, ${unreadNotifications} unread`
+              : 'Updates'
+          }
+        >
+          <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
+          {unreadNotifications > 0 && (
+            <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--st-high-dot)] px-1 text-[10px] font-semibold leading-none text-white">
+              {unreadNotifications > 9 ? '9+' : unreadNotifications}
+            </span>
+          )}
+        </Link>
+        <Link
+          href="/profile"
+          className="flex items-center gap-2.5 rounded-[6px] py-1 pr-1 pl-1 hover:bg-canvas md:pr-3"
+          aria-label={`Account for ${profile.full_name}`}
+        >
+          <span className="grid h-8 w-8 place-items-center rounded-[6px] bg-brand-tint text-[13px] font-semibold text-brand-ink">
+            {initials}
+          </span>
+          <span className="hidden text-left leading-tight md:block">
+            <span className="block text-[14px] font-semibold text-ink">
+              {profile.full_name}
+            </span>
+            <span className="block text-[12px] text-ink-3">
+              {profile.lga?.name ?? 'Account'}
+            </span>
+          </span>
+        </Link>
+      </div>
     </header>
   )
 }

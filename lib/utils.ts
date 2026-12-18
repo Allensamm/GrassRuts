@@ -77,3 +77,23 @@ export function formatPhone(phone: string): string {
   if (cleaned.startsWith('0')) return `+234${cleaned.slice(1)}`
   return `+234${cleaned}`
 }
+
+/** Short, human-readable public reference derived from an issue's UUID. */
+export function issueRef(id: string): string {
+  return `GR-${id.replace(/-/g, '').slice(0, 6).toUpperCase()}`
+}
+
+export function supportLevel(
+  count: number,
+  threshold: number,
+): 'normal' | 'near' | 'high' {
+  const pct = threshold > 0 ? count / threshold : 0
+  if (pct >= 1) return 'high'
+  if (pct >= 0.7) return 'near'
+  return 'normal'
+}
+
+/** True when the date is within the last `days` days. */
+export function isRecent(dateString: string, days = 7): boolean {
+  return Date.now() - new Date(dateString).getTime() < days * 86_400_000
+}

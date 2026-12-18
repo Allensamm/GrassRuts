@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 
 const A = '00000000-0000-4000-8000-000000000001',
-  B = '00000000-0000-4000-8000-000000000002'
+  B = '00000000-0000-4000-8000-000000000002',
+  C = '00000000-0000-4000-8000-000000000003'
 test('security migration protects identities, reporting, voting and atomic updates', async () => {
   const db = new PGlite()
   try {
@@ -50,12 +51,19 @@ test('security migration protects identities, reporting, voting and atomic updat
       '009_comments',
       '010_idempotency',
       '011_security_boundaries',
+      '012_reference_data_permissions',
     ])
       await db.exec(await readFile(`supabase/migrations/${name}.sql`, 'utf8'))
     await db.exec(
-      `INSERT INTO auth.users VALUES('${A}','a@example.test'),('${B}','b@example.test');INSERT INTO states(id,name,code) VALUES(1,'State A','AA'),(2,'State B','BB');INSERT INTO lgas(id,name,state_id) VALUES(1,'Area A',1),(2,'Area B',2);INSERT INTO users(id,email,full_name,lga_id)VALUES('${A}','a@example.test','Resident A',1),('${B}','b@example.test','Resident B',2);`,
+      `INSERT INTO auth.users VALUES('${A}','a@example.test'),('${B}','b@example.test'),('${C}','c@example.test');INSERT INTO states(id,name,code) VALUES(1,'State A','AA'),(2,'State B','BB');INSERT INTO lgas(id,name,state_id) VALUES(1,'Area A',1),(2,'Area B',2);INSERT INTO users(id,email,full_name,lga_id)VALUES('${B}','b@example.test','Resident B',2);`,
     )
     await db.exec(`SET ROLE anon`)
+    assert.equal((await db.query('SELECT id FROM states')).rows.length, 2)
+    await assert.rejects(
+      db.query("UPDATE states SET name='Tampered state' WHERE id=1"),
+      { code: '42501' },
+      'Anonymous visitors must not be able to edit signup locations',
+    )
     await assert.rejects(db.query('SELECT email FROM public.users'))
     await assert.rejects(
       db.query(`INSERT INTO public.issues(title)VALUES('Unmoderated issue')`),
@@ -68,8 +76,40 @@ test('security migration protects identities, reporting, voting and atomic updat
     await db.exec(
       `RESET ROLE; SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','${A}',false)`,
     )
+    await db.query(
+      'INSERT INTO users(id,email,full_name,lga_id,community,is_diaspora) VALUES($1,$2,$3,1,null,false)',
+      [A, 'a@example.test', 'Resident A'],
+    )
+    await assert.rejects(
+      db.query(
+        'INSERT INTO users(id,email,full_name,lga_id) VALUES($1,$2,$3,1)',
+        [C, 'c@example.test', 'Impersonated resident'],
+      ),
+      { code: '42501' },
+    )
+    await assert.rejects(
+      db.query(
+        'INSERT INTO users(id,email,full_name,lga_id,is_verified) VALUES($1,$2,$3,1,true)',
+        [A, 'a@example.test', 'Self-verified resident'],
+      ),
+      { code: '42501' },
+    )
+    await assert.rejects(
+      db.query(
+        'INSERT INTO government_users(email,full_name,auth_user_id,is_active) VALUES($1,$2,$3,true)',
+        ['a@example.test', 'Self-appointed official', A],
+      ),
+      { code: '42501' },
+    )
+    assert.equal(
+      (await db.query('SELECT * FROM government_users')).rows.length,
+      0,
+    )
+    for (const table of ['states', 'lgas', 'categories']) {
+      await assert.rejects(db.query(`DELETE FROM ${table}`), { code: '42501' })
+    }
     const profiles = await db.query('SELECT email FROM public.users')
-    assert.equal(profiles.rows.length, 1)
+    assert.deepEqual(profiles.rows, [{ email: 'a@example.test' }])
     await assert.rejects(
       db.query(`UPDATE public.users SET is_verified=true WHERE id='${A}'`),
     )

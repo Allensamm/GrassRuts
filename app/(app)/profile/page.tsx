@@ -11,8 +11,10 @@ import {
   Users,
   CheckCircle2,
   Globe,
+  MapPin,
 } from 'lucide-react'
 import Link from 'next/link'
+import PageIntro from '@/components/ui/PageIntro'
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -108,16 +110,12 @@ export default function ProfilePage() {
 
   if (!profile) {
     return (
-      <div className="px-4 md:px-6 py-8">
-        <div className="flex gap-8 items-start">
-          <div className="flex-1 max-w-xl animate-pulse space-y-4">
-            <div className="h-7 bg-gray-200 rounded w-1/3" />
-            <div className="h-48 bg-gray-200 rounded-2xl" />
-          </div>
-          <div className="hidden lg:block w-72 shrink-0 space-y-4">
-            <div className="h-36 bg-gray-200 rounded-2xl" />
-            <div className="h-48 bg-gray-200 rounded-2xl" />
-          </div>
+      <div className="app-content" aria-busy="true" aria-label="Loading account">
+        <div className="shimmer h-8 w-64 rounded-[4px]" />
+        <div className="mt-3 shimmer h-4 w-96 max-w-full rounded-[4px]" />
+        <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="shimmer h-80 rounded-[6px]" />
+          <div className="shimmer hidden h-56 rounded-[6px] lg:block" />
         </div>
       </div>
     )
@@ -126,213 +124,201 @@ export default function ProfilePage() {
   const lga = Array.isArray(profile.lga) ? profile.lga[0] : profile.lga
   const state = Array.isArray(lga?.state) ? lga.state[0] : lga?.state
 
+  const initials = form.full_name
+    .split(' ')
+    .filter(Boolean)
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+
   return (
     <div className="app-content">
-      <div className="flex gap-8 items-start">
-        {/* Form */}
-        <div className="flex-1 min-w-0 max-w-xl">
-          <div className="mb-6">
-            <p className="eyebrow">Grassruts / profile</p>
-            <h1 className="text-3xl font-semibold text-[#183D2E] mt-2">
-              Your community account.
-            </h1>
-            <p className="text-sm text-gray-500 mt-0.5">
-              Manage your details and how you take part.
-            </p>
-          </div>
-
-          {/* Avatar */}
-          <div className="flex items-center gap-4 mb-6">
-            <div className="w-16 h-16 rounded-full bg-[#177353] flex items-center justify-center text-white text-2xl font-bold">
-              {form.full_name.charAt(0).toUpperCase()}
+      <PageIntro
+        eyebrow="Account"
+        title="Your account"
+        description="Manage the details linked to your reports. Your name is never shown publicly."
+      />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-6">
+          <section className="panel" aria-labelledby="details-heading">
+            <div className="panel-header">
+              <h2 id="details-heading">Your details</h2>
             </div>
-            <div>
-              <p className="font-semibold text-gray-900">{form.full_name}</p>
-              <p className="text-sm text-gray-500">
-                {lga?.name}
-                {state?.name ? `, ${state.name}` : ''}
-              </p>
-            </div>
-          </div>
+            <div className="panel-body space-y-6">
+              <div className="flex items-center gap-4">
+                <span className="grid h-14 w-14 place-items-center rounded-[6px] bg-brand-tint text-xl font-semibold text-brand-ink">
+                  {initials || '?'}
+                </span>
+                <div>
+                  <p className="font-semibold text-ink">{form.full_name}</p>
+                  <p className="text-sm text-ink-2">
+                    {form.is_diaspora ? 'Diaspora account' : 'Resident'}
+                    {lga?.name ? ` · ${lga.name}` : ''}
+                    {state?.name ? `, ${state.name}` : ''}
+                  </p>
+                </div>
+              </div>
 
-          <div className="bg-white border border-gray-100 rounded-2xl p-6 space-y-4 mb-4">
-            <div>
-              <label
-                htmlFor="full_name"
-                className="block text-sm font-medium text-gray-700 mb-1"
-              >
-                Full Name
-              </label>
-              <input
-                type="text"
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent"
-                value={form.full_name}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, full_name: e.target.value }))
-                }
-              />
-            </div>
+              <div className="field">
+                <label htmlFor="full_name" className="field-label">
+                  Full name
+                </label>
+                <span className="field-hint">
+                  Used for your account only. It is not shown on reports.
+                </span>
+                <input
+                  id="full_name"
+                  type="text"
+                  autoComplete="name"
+                  className="input max-w-md"
+                  value={form.full_name}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, full_name: e.target.value }))
+                  }
+                />
+              </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Community / Ward{' '}
-                <span className="text-gray-500">(optional)</span>
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Agbara, Ward 3"
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent"
-                value={form.community}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, community: e.target.value }))
-                }
-              />
-            </div>
+              <div className="field">
+                <label htmlFor="community" className="field-label">
+                  Community or ward{' '}
+                  <span className="field-optional">(optional)</span>
+                </label>
+                <input
+                  id="community"
+                  type="text"
+                  placeholder="e.g. Agbara, Ward 3"
+                  className="input max-w-md"
+                  value={form.community}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, community: e.target.value }))
+                  }
+                />
+              </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Location
-              </label>
-              <div className="px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-500">
-                📍 {lga?.name ?? '—'}
-                {state?.name ? `, ${state.name}` : ''}
-                <span className="text-xs text-gray-500 ml-2">
-                  (contact support to change)
+              <div className="field">
+                <span className="field-label">Local Government Area</span>
+                <p className="flex max-w-md items-center gap-2 rounded-[4px] border border-line bg-canvas px-3 py-2.5 text-ink-2">
+                  <MapPin size={16} className="shrink-0 text-ink-3" aria-hidden="true" />
+                  {lga?.name ?? '—'}
+                  {state?.name ? `, ${state.name}` : ''}
+                </p>
+                <span className="field-hint">
+                  Your LGA is locked to keep support counts honest. To change it,{' '}
+                  <Link href="/contact" className="prose-link">
+                    contact us
+                  </Link>
+                  .
                 </span>
               </div>
-            </div>
 
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-              <div>
-                <p className="text-sm font-medium text-gray-700">
-                  Diaspora mode
-                </p>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Watch issues without being able to report
-                </p>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer ml-4">
+              <div className="flex items-start gap-3 rounded-[6px] border border-line bg-canvas p-4">
                 <input
+                  id="is_diaspora"
                   type="checkbox"
-                  className="sr-only peer"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]"
                   checked={form.is_diaspora}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, is_diaspora: e.target.checked }))
                   }
                 />
-                <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-[#177353] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#177353]" />
-              </label>
+                <label htmlFor="is_diaspora">
+                  <span className="field-label block">
+                    I currently live outside Nigeria
+                  </span>
+                  <span className="field-hint mt-0.5 block">
+                    Diaspora accounts can watch and share issues, but cannot
+                    report or back them.
+                  </span>
+                </label>
+              </div>
+
+              {error && (
+                <p role="alert" className="alert-error">
+                  {error}
+                </p>
+              )}
+              {success && (
+                <p role="status" className="alert-success flex items-center gap-2">
+                  <CheckCircle2 size={16} aria-hidden="true" /> Your details
+                  have been saved.
+                </p>
+              )}
             </div>
+            <div className="panel-footer flex flex-wrap items-center justify-between gap-3">
+              <button
+                onClick={save}
+                disabled={saving}
+                className="button button-primary"
+              >
+                <Save size={16} aria-hidden="true" />
+                {saving ? 'Saving…' : 'Save changes'}
+              </button>
+            </div>
+          </section>
 
-            {error && <p className="text-red-500 text-sm">{error}</p>}
-            {success && (
-              <p className="text-green-600 text-sm font-medium">
-                ✓ Profile saved
-              </p>
-            )}
-
-            <button
-              onClick={save}
-              disabled={saving}
-              className="w-full flex items-center justify-center gap-2 bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors disabled:opacity-60"
-            >
-              <Save size={16} />
-              {saving ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
-
-          <button
-            onClick={logout}
-            className="w-full flex items-center justify-center gap-2 border border-gray-200 text-gray-600 py-3 rounded-xl font-semibold text-sm hover:bg-gray-50 transition-colors"
-          >
-            <LogOut size={16} />
-            Sign Out
-          </button>
+          <section className="panel" aria-labelledby="session-heading">
+            <div className="panel-body flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 id="session-heading" className="text-[15px]">
+                  Sign out
+                </h2>
+                <p className="mt-0.5 text-sm text-ink-2">
+                  Signs you out and clears saved drafts from this device.
+                </p>
+              </div>
+              <button onClick={logout} className="button button-secondary">
+                <LogOut size={16} aria-hidden="true" />
+                Sign out
+              </button>
+            </div>
+          </section>
         </div>
 
-        {/* Right panel */}
-        <aside className="hidden lg:block w-72 shrink-0 space-y-4 sticky top-20">
-          {/* Activity stats */}
-          <div className="bg-white border border-gray-100 rounded-2xl p-5">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
-              Your activity
-            </h3>
-            <div className="space-y-3">
+        <aside className="space-y-4">
+          <section className="panel" aria-labelledby="activity-heading">
+            <div className="panel-header">
+              <h2 id="activity-heading">Your activity</h2>
+            </div>
+            <dl className="divide-y divide-line">
               {[
-                {
-                  icon: FileText,
-                  color: 'bg-blue-50 text-blue-500',
-                  value: stats.created,
-                  label: 'Issues reported',
-                },
-                {
-                  icon: Users,
-                  color: 'bg-orange-50 text-orange-500',
-                  value: stats.joined,
-                  label: 'Reports joined',
-                },
-                {
-                  icon: CheckCircle2,
-                  color: 'bg-green-50 text-[#177353]',
-                  value: stats.resolved,
-                  label: 'Issues resolved',
-                },
-              ].map(({ icon: Icon, color, value, label }) => (
-                <div key={label} className="flex items-center gap-3">
-                  <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${color}`}
-                  >
-                    <Icon size={16} />
-                  </div>
-                  <div>
-                    <p className="text-lg font-bold text-gray-900 leading-none">
-                      {value}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-0.5">{label}</p>
-                  </div>
+                { icon: FileText, value: stats.created, label: 'Issues you reported' },
+                { icon: Users, value: stats.joined, label: 'Issues you backed' },
+                { icon: CheckCircle2, value: stats.resolved, label: 'Of yours resolved' },
+              ].map(({ icon: Icon, value, label }) => (
+                <div key={label} className="flex items-center gap-3 px-5 py-3.5">
+                  <Icon size={17} className="shrink-0 text-ink-3" aria-hidden="true" />
+                  <dt className="flex-1 text-[14px] text-ink-2">{label}</dt>
+                  <dd className="text-[20px] font-semibold tabular text-ink">
+                    {value}
+                  </dd>
                 </div>
               ))}
+            </dl>
+            <div className="panel-footer">
+              <Link href="/my-reports" className="text-link text-sm">
+                View my reports
+              </Link>
             </div>
-          </div>
+          </section>
 
-          {/* Quick links */}
-          <div className="bg-white border border-gray-100 rounded-2xl p-5">
-            <h3 className="text-sm font-semibold text-gray-900 mb-3">
-              Quick links
-            </h3>
-            <div className="space-y-1">
-              {[
-                {
-                  href: '/my-reports',
-                  label: 'View my reports',
-                  icon: FileText,
-                },
-                { href: '/explore', label: 'Explore all issues', icon: Globe },
-              ].map(({ href, label, icon: Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors"
-                >
-                  <Icon size={15} className="text-gray-500" />
-                  {label}
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          {/* Diaspora info */}
           {form.is_diaspora && (
-            <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4">
-              <p className="text-xs font-semibold text-blue-700 mb-1">
-                Diaspora mode is on
-              </p>
-              <p className="text-xs text-blue-600 leading-relaxed">
-                You can browse and share issues but cannot submit new reports.
-                Turn this off if you&apos;re currently in Nigeria.
-              </p>
-            </div>
+            <p className="callout callout-info text-[14px]">
+              <strong>Diaspora mode is on.</strong> You can browse and share
+              issues but cannot submit reports. Turn it off if you are living
+              in Nigeria.
+            </p>
           )}
+          <p className="flex items-start gap-2 text-[13.5px] text-ink-3">
+            <Globe size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>
+              Want your data or account deleted? Email{' '}
+              <a href="mailto:privacy@grassruts.com" className="prose-link">
+                privacy@grassruts.com
+              </a>
+              .
+            </span>
+          </p>
         </aside>
       </div>
     </div>

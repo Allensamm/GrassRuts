@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getJurisdictionIssue } from '@/lib/gov-api-auth'
+import { canAccessIssue, getGovernmentContext } from '@/lib/government'
+import { one } from '@/lib/relations'
 import { z } from 'zod'
 
 const schema = z.object({
@@ -18,6 +19,8 @@ export async function POST(
 ) {
   try {
     const { id: issueId } = await params
+    if (!/^[0-9a-f-]{36}$/i.test(issueId))
+      return NextResponse.json({ error: 'Issue not found' }, { status: 404 })
     const supabase = await createClient()
 
     const {
@@ -26,21 +29,31 @@ export async function POST(
     if (!user)
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const { data: govUser } = await supabase
-      .from('government_users')
-      .select('id, is_active, lga_id, state_id, department')
-      .eq('auth_user_id', user.id)
-      .single()
-
-    if (!govUser?.is_active)
+    const context = await getGovernmentContext(supabase, user.id)
+    if (!context)
       return NextResponse.json({ error: 'Access denied.' }, { status: 403 })
 
     const body = await request.json()
     const { update_type, message } = schema.parse(body)
 
-    if (!(await getJurisdictionIssue(issueId, govUser)))
+    const admin = createAdminClient()
+    const { data: issue } = await admin
+      .from('issues')
+      .select('*, lga:lgas(state_id)')
+      .eq('id', issueId)
+      .maybeSingle()
+    if (
+      !issue ||
+      !canAccessIssue(context, {
+        lga_id: issue.lga_id,
+        category_id: issue.category_id,
+        assigned_agency_id: issue.assigned_agency_id ?? null,
+        state_id: one(issue.lga as { state_id: number } | null)?.state_id ?? null,
+      })
+    )
       return NextResponse.json({ error: 'Issue not found' }, { status: 404 })
-    const { error } = await createAdminClient().rpc('record_authority_update', {
+
+    const { error } = await admin.rpc('record_authority_update', {
       p_issue_id: issueId,
       p_status:
         update_type === 'resolved'
@@ -50,10 +63,18 @@ export async function POST(
             : null,
       p_update_type: update_type,
       p_message: message,
-      p_actor: govUser.department || 'Public authority',
+      p_actor:
+        context.agency?.name ||
+        context.govUser.department ||
+        'Public authority',
       p_api_key_id: null,
-      p_government_user_id: govUser.id,
+      p_government_user_id: context.govUser.id,
     })
+    if (error?.code === '42501')
+      return NextResponse.json(
+        { error: 'This issue is outside your agency’s coverage.' },
+        { status: 403 },
+      )
     if (error)
       return NextResponse.json(
         { error: 'The update could not be saved.' },

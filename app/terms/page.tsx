@@ -6,18 +6,23 @@ export const metadata = { title: 'Terms of Service — Grassruts' }
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="flex flex-1 flex-col">
       <PublicHeader />
 
       <main id="main-content" className="prose-civic">
-        <h1 className="text-3xl font-extrabold text-gray-900 mb-2">
+        <nav aria-label="Breadcrumb" className="breadcrumb">
+          <Link href="/">Home</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Terms of use</span>
+        </nav>
+        <h1 className="mt-4 mb-2">
           Terms of Service
         </h1>
-        <p className="text-sm text-gray-500 mb-10">Last updated: April 2026</p>
+        <p className="mono mb-10 text-[13px] text-ink-3">Last updated: April 2026</p>
 
-        <div className="space-y-8 text-sm text-gray-600 leading-relaxed">
+        <div className="space-y-8">
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               1. What Grassruts Is
             </h2>
             <p>
@@ -30,7 +35,7 @@ export default function TermsPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               2. Eligibility
             </h2>
             <p>
@@ -42,7 +47,7 @@ export default function TermsPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               3. Acceptable Use — Community Issues Only
             </h2>
             <p>
@@ -58,7 +63,7 @@ export default function TermsPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               4. Truthful Reporting
             </h2>
             <p>
@@ -70,7 +75,7 @@ export default function TermsPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               5. Diaspora Users
             </h2>
             <p>
@@ -82,7 +87,7 @@ export default function TermsPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               6. Content You Upload
             </h2>
             <p>
@@ -95,7 +100,7 @@ export default function TermsPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               7. No Guarantee of Government Action
             </h2>
             <p>
@@ -107,7 +112,7 @@ export default function TermsPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               8. Account Termination
             </h2>
             <p>
@@ -118,7 +123,7 @@ export default function TermsPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               9. Changes to These Terms
             </h2>
             <p>
@@ -129,14 +134,14 @@ export default function TermsPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               10. Contact
             </h2>
             <p>
               Questions? Email{' '}
               <a
                 href="mailto:hello@grassruts.com"
-                className="text-[#177353] hover:underline"
+                className="prose-link"
               >
                 hello@grassruts.com
               </a>
@@ -145,12 +150,12 @@ export default function TermsPage() {
           </section>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-gray-200">
+        <div className="mt-12 border-t border-line pt-6">
           <Link
             href="/"
-            className="text-[#177353] text-sm font-semibold hover:underline"
+            className="text-link text-sm"
           >
-            ← Back to Grassruts
+            Back to Grassruts
           </Link>
         </div>
       </main>

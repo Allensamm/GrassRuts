@@ -1,13 +1,26 @@
 import Link from 'next/link'
 
-export function Brand({ light = false }: { light?: boolean }) {
+export function Brand({
+  light = false,
+  descriptor = false,
+}: {
+  light?: boolean
+  descriptor?: boolean
+}) {
   return (
     <Link
       href="/"
-      className={`brand ${light ? 'brand-light' : ''}`}
+      className="brand-link inline-flex items-center"
       aria-label="Grassruts home"
     >
-      GRASSRUTS
+      <span className={`brand ${light ? 'brand-light' : ''}`}>GRASSRUTS</span>
+      {descriptor && (
+        <span className="brand-descriptor hidden lg:inline">
+          Community issue
+          <br />
+          reporting · Nigeria
+        </span>
+      )}
     </Link>
   )
 }

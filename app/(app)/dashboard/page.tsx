@@ -1,7 +1,7 @@
 import { one, pageNumber } from '@/lib/relations'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { Plus, BarChart2, TrendingUp, CheckCircle2 } from 'lucide-react'
+import { ArrowRight, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import PageIntro from '@/components/ui/PageIntro'
 import IssueTable from '@/components/issues/IssueTable'
@@ -156,6 +156,7 @@ export default async function DashboardPage({ searchParams }: Props) {
   const stats = await Promise.all([
     areaQuery(),
     areaQuery('high_priority'),
+    areaQuery('in_review'),
     areaQuery('verified'),
   ])
   const currentPage = pageNumber(page)
@@ -168,71 +169,84 @@ export default async function DashboardPage({ searchParams }: Props) {
     p.set('page', String(n))
     return `/dashboard?${p}`
   }
+  const total = totalMatches ?? 0
+  const placeName = profile.lga
+    ? [profile.lga.name, profile.lga.state?.name].filter(Boolean).join(', ')
+    : 'your area'
+  const KPIS = [
+    { label: 'Issues on record', dot: 'var(--ink)', index: 0 },
+    { label: 'High priority', dot: 'var(--st-high-dot)', index: 1 },
+    { label: 'Under agency review', dot: 'var(--st-review-dot)', index: 2 },
+    { label: 'Verified fixed', dot: 'var(--st-verified-dot)', index: 3 },
+  ]
   return (
     <div className="app-content">
       <PageIntro
-        eyebrow="Your community, in focus"
+        eyebrow={profile.is_diaspora ? 'Watchlist' : 'Overview'}
         title={
           profile.is_diaspora
-            ? 'The places you care about.'
-            : `Hello, ${profile.full_name.split(' ')[0]}.`
+            ? 'Communities you watch'
+            : `Reports in ${profile.lga?.name ?? 'your area'}`
         }
         description={
           profile.is_diaspora
-            ? 'Follow the communities on your watchlist and help their voices travel further.'
-            : `Here’s what’s happening in ${areaLabel}. Every report helps build a clearer picture.`
+            ? watchlistLgaIds.length
+              ? `Following ${areaLabel}. Share issues to help them reach the right people.`
+              : 'You are not watching any communities yet. Open any public report and choose “Watch” to follow its LGA.'
+            : `Welcome back, ${profile.full_name.split(' ')[0]}. This is the public record for ${placeName}. Back issues you also live with, and follow their progress.`
         }
         action={
-          !profile.is_diaspora && (
+          profile.is_diaspora ? (
+            <Link href="/explore" className="button button-secondary">
+              Browse public reports
+            </Link>
+          ) : (
             <Link href="/report" className="button button-primary">
-              <Plus size={18} />
+              <Plus size={18} aria-hidden="true" />
               Report an issue
             </Link>
           )
         }
       />
-      <div className="grid gap-4 sm:grid-cols-3 mb-7">
-        {[
-          { label: 'Issues in your community', Icon: BarChart2, index: 0 },
-          { label: 'High priority', Icon: TrendingUp, index: 1 },
-          { label: 'Community verified', Icon: CheckCircle2, index: 2 },
-        ].map(({ label, Icon, index }) => (
-          <div key={label} className="dashboard-stat">
-            <span className="journey-icon">
-              <Icon size={21} />
-            </span>
-            <div>
-              <strong>
-                {stats[index].error ? '—' : (stats[index].count ?? 0)}
-              </strong>
-              <p>{label}</p>
-            </div>
+      <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {KPIS.map(({ label, dot, index }) => (
+          <div key={label} className="kpi">
+            <dt className="kpi-label">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ background: dot }}
+                aria-hidden="true"
+              />
+              {label}
+            </dt>
+            <dd className="kpi-value">
+              {stats[index].error ? '—' : (stats[index].count ?? 0)}
+            </dd>
           </div>
         ))}
-      </div>
-      <section className="civic-card overflow-hidden">
-        <div className="flex flex-wrap justify-between gap-3 p-6">
+      </dl>
+      <section className="panel overflow-hidden" aria-labelledby="area-reports">
+        <div className="panel-header flex-wrap">
           <div>
-            <h2 className="text-xl font-semibold">Community reports</h2>
-            <p className="mt-1 text-sm text-[#52635B]">
-              Find a concern, add your voice, and follow its progress.
-            </p>
+            <h2 id="area-reports">
+              {profile.is_diaspora ? 'Reports you follow' : 'Reports in your LGA'}
+            </h2>
+            {q && (
+              <p className="mt-0.5 text-[13.5px] text-ink-2">
+                Results for “{q.slice(0, 100)}”
+              </p>
+            )}
           </div>
-          <Link href="/explore" className="text-link">
-            Explore across Nigeria →
+          <Link href="/explore" className="text-link text-sm">
+            All of Nigeria <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </div>
         <FilterSidebar
           activeStatuses={activeStatuses}
           activeCategories={activeCategories}
         />
-        {q && (
-          <p className="px-6 pt-4 text-sm">
-            Search results for “{q.slice(0, 100)}”
-          </p>
-        )}
         {queryError ? (
-          <div role="alert" className="p-8 text-center text-red-800">
+          <div role="alert" className="m-5 alert-error">
             We couldn’t load your community’s reports. Please refresh to try
             again.
           </div>
@@ -244,24 +258,31 @@ export default async function DashboardPage({ searchParams }: Props) {
                 ? 'Watch a community to see its reports here'
                 : 'No reports match this view'
             }
+            emptyHint={
+              profile.is_diaspora && !watchlistLgaIds.length
+                ? 'Open any public report and choose “Watch”.'
+                : 'Try clearing filters, or be the first to report an issue in your area.'
+            }
           />
         )}
-        <div className="flex items-center justify-between gap-3 border-t border-[#DDE5DC] p-4 text-sm text-[#52635B]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-5 py-3 text-sm text-ink-2">
           <span>
-            {totalMatches ?? 0} matching reports · Page {currentPage}
+            <span className="mono text-ink">{total}</span> matching report
+            {total === 1 ? '' : 's'} · Page{' '}
+            <span className="mono text-ink">{currentPage}</span>
           </span>
-          <div className="flex gap-3">
+          <div className="flex gap-2">
             {currentPage > 1 && (
               <Link
-                className="button button-secondary"
+                className="button button-secondary button-sm"
                 href={pageHref(currentPage - 1)}
               >
                 Previous
               </Link>
             )}
-            {currentPage * 20 < (totalMatches ?? 0) && (
+            {currentPage * 20 < total && (
               <Link
-                className="button button-secondary"
+                className="button button-secondary button-sm"
                 href={pageHref(currentPage + 1)}
               >
                 Next
@@ -270,13 +291,12 @@ export default async function DashboardPage({ searchParams }: Props) {
           </div>
         </div>
       </section>
-      <div className="mt-6 rounded-xl border border-[#DDE5DC] bg-[#EDF2E8] p-5 text-sm leading-7 text-[#52635B]">
-        <strong className="text-[#183D2E]">
-          A shared record is a first step.
-        </strong>{' '}
-        High-priority reports show community support. Follow the activity
-        timeline for actual responses and community verification.
-      </div>
+      <p className="callout callout-neutral mt-6 text-[14.5px]">
+        <strong>High priority shows community support, not a promise of
+        action.</strong>{' '}
+        Each issue’s timeline shows any official response and whether residents
+        have verified a fix.
+      </p>
     </div>
   )
 }

@@ -1,19 +1,33 @@
 import Link from 'next/link'
+import PublicHeader from '@/components/layout/PublicHeader'
+import PublicFooter from '@/components/layout/PublicFooter'
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4 text-center">
-      <div className="text-6xl mb-4">🌿</div>
-      <h1 className="text-2xl font-bold text-gray-900 mb-2">Page not found</h1>
-      <p className="text-gray-500 text-sm mb-6">
-        This page doesn&apos;t exist or has been moved.
-      </p>
-      <Link
-        href="/dashboard"
-        className="bg-[#177353] text-white px-6 py-2.5 rounded-xl text-sm font-semibold hover:bg-[#11573F] transition-colors"
-      >
-        Back to Dashboard
-      </Link>
-    </div>
+    <>
+      <PublicHeader />
+      <main id="main-content" className="flex-1 bg-canvas">
+        <div className="site-container max-w-2xl py-20">
+          <p className="eyebrow">Error 404</p>
+          <h1 className="mt-3 text-[clamp(28px,3.4vw,40px)]">
+            Page not found
+          </h1>
+          <p className="mt-4 text-lg leading-relaxed text-ink-2">
+            The page may have moved, or the address may be mistyped. If you
+            followed a link to an issue, it may have been removed by
+            moderation.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/explore" className="button button-primary">
+              Browse public reports
+            </Link>
+            <Link href="/" className="button button-secondary">
+              Go to the home page
+            </Link>
+          </div>
+        </div>
+      </main>
+      <PublicFooter />
+    </>
   )
 }

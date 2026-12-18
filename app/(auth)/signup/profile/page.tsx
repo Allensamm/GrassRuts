@@ -5,15 +5,14 @@ import { useRouter } from 'next/navigation'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import type { State, LGA } from '@/types'
 
 const schema = z.object({
-  full_name: z.string().min(2, 'Full name is required'),
+  full_name: z.string().trim().min(2, 'Full name is required').max(255),
   state_id: z.string().min(1, 'Select your state'),
   lga_id: z.string().min(1, 'Select your LGA'),
-  community: z.string().optional(),
+  community: z.string().trim().max(255).optional(),
   is_diaspora: z.boolean(),
 })
 
@@ -30,6 +29,7 @@ export default function ProfileSetupPage() {
     register,
     handleSubmit,
     control,
+    setValue,
     formState: { errors },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -37,6 +37,9 @@ export default function ProfileSetupPage() {
   })
 
   const selectedStateId = useWatch({ control, name: 'state_id' })
+  const availableLgas = lgas.filter(
+    (lga) => lga.state_id === Number(selectedStateId),
+  )
 
   useEffect(() => {
     const supabase = createClient()
@@ -49,99 +52,111 @@ export default function ProfileSetupPage() {
 
   useEffect(() => {
     if (!selectedStateId) return
+    let active = true
     const supabase = createClient()
     supabase
       .from('lgas')
       .select('*')
       .eq('state_id', parseInt(selectedStateId))
       .order('name')
-      .then(({ data }) => setLgas(data || []))
+      .then(({ data }) => {
+        if (active) setLgas(data || [])
+      })
+    return () => {
+      active = false
+    }
   }, [selectedStateId])
 
   const onSubmit = async (data: FormData) => {
     setLoading(true)
     setError('')
 
-    const supabase = createClient()
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    if (!user) {
-      router.push('/login')
-      return
-    }
-
-    const { data: existing } = await supabase
-      .from('users')
-      .select('id')
-      .eq('id', user.id)
-      .maybeSingle()
-    if (existing) {
-      router.replace('/dashboard')
-      return
-    }
-
-    const { error: upsertError } = await supabase.from('users').insert({
-      id: user.id,
-      email: user.email,
-      full_name: data.full_name,
-      lga_id: parseInt(data.lga_id),
-      community: data.community || null,
-      is_diaspora: data.is_diaspora,
-    })
-
-    if (upsertError) {
-      setError(upsertError.message)
+    if (!availableLgas.some((lga) => lga.id === Number(data.lga_id))) {
+      setError('Select an LGA from your chosen state.')
       setLoading(false)
       return
     }
 
-    router.push('/dashboard')
-    router.refresh()
+    try {
+      const supabase = createClient()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) {
+        router.push('/login')
+        return
+      }
+
+      const { data: existing } = await supabase
+        .from('users')
+        .select('id')
+        .eq('id', user.id)
+        .maybeSingle()
+      if (existing) {
+        router.replace('/dashboard')
+        return
+      }
+
+      const { error: upsertError } = await supabase.from('users').insert({
+        id: user.id,
+        email: user.email,
+        full_name: data.full_name,
+        lga_id: parseInt(data.lga_id),
+        community: data.community || null,
+        is_diaspora: data.is_diaspora,
+      })
+
+      if (upsertError) {
+        setError(
+          'Could not save your profile. Please check your details and try again.',
+        )
+        return
+      }
+
+      router.push('/dashboard')
+      router.refresh()
+    } catch {
+      setError(
+        'Could not save your profile. Check your connection and try again.',
+      )
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
     <div className="auth-form">
-      <div className="max-w-md w-full mx-auto">
-        <div className="text-center mb-8">
-          <Image
-            src="/logo.svg"
-            alt="Grassruts"
-            width={200}
-            height={40}
-            priority
-          />
-        </div>
+      <div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">
-            Tell Us About You
+        <div className="auth-card">
+          <h1 className="mb-2">
+            Set up your profile
           </h1>
-          <p className="text-gray-500 text-sm mb-6">
-            Your location helps us show relevant issues and connect each report
-            to its community.
+          <p className="mb-7 text-ink-2">
+            Your LGA decides which issues you can report and back. Choose the
+            area where you live.
           </p>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {/* Full Name */}
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+            {/* Full name */}
             <div>
               <label
                 htmlFor="full_name"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="field-label mb-1.5 block"
               >
-                Full Name *
+                Full name
               </label>
               <input
                 type="text"
                 placeholder="e.g. Chukwuemeka Okonkwo"
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent"
+                className="input"
                 id="full_name"
                 aria-invalid={!!errors.full_name}
                 {...register('full_name')}
               />
               {errors.full_name && (
-                <p className="text-red-500 text-xs mt-1">
+                <p className="field-error mt-1.5">
                   {errors.full_name.message}
                 </p>
               )}
@@ -151,15 +166,17 @@ export default function ProfileSetupPage() {
             <div>
               <label
                 htmlFor="state_id"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="field-label mb-1.5 block"
               >
-                State *
+                State
               </label>
               <select
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent bg-white"
+                className="select"
                 id="state_id"
                 aria-invalid={!!errors.state_id}
-                {...register('state_id')}
+                {...register('state_id', {
+                  onChange: () => setValue('lga_id', ''),
+                })}
               >
                 <option value="">Select your state</option>
                 {states.map((s) => (
@@ -169,7 +186,7 @@ export default function ProfileSetupPage() {
                 ))}
               </select>
               {errors.state_id && (
-                <p className="text-red-500 text-xs mt-1">
+                <p className="field-error mt-1.5">
                   {errors.state_id.message}
                 </p>
               )}
@@ -179,26 +196,26 @@ export default function ProfileSetupPage() {
             <div>
               <label
                 htmlFor="lga_id"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="field-label mb-1.5 block"
               >
-                Local Government Area *
+                Local Government Area (LGA)
               </label>
               <select
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent bg-white"
+                className="select"
                 disabled={!selectedStateId}
                 id="lga_id"
                 aria-invalid={!!errors.lga_id}
                 {...register('lga_id')}
               >
                 <option value="">Select your LGA</option>
-                {lgas.map((l) => (
+                {availableLgas.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
                   </option>
                 ))}
               </select>
               {errors.lga_id && (
-                <p className="text-red-500 text-xs mt-1">
+                <p className="field-error mt-1.5">
                   {errors.lga_id.message}
                 </p>
               )}
@@ -206,42 +223,50 @@ export default function ProfileSetupPage() {
 
             {/* Community */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Community / Ward{' '}
-                <span className="text-gray-500">(optional)</span>
+              <label
+                htmlFor="community"
+                className="field-label mb-1.5 block"
+              >
+                Community or ward{' '}
+                <span className="field-optional">(optional)</span>
               </label>
               <input
+                id="community"
                 type="text"
                 placeholder="e.g. Agbara, Ward 3"
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent"
+                className="input"
                 {...register('community')}
               />
+              {errors.community && (
+                <p className="field-error mt-1.5">
+                  {errors.community.message}
+                </p>
+              )}
             </div>
 
-            {/* Diaspora toggle */}
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-              <div>
-                <p className="text-sm font-medium text-gray-700">
-                  Currently living abroad?
-                </p>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Diaspora users can watch but cannot vote on issues
-                </p>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer ml-4">
-                <input
-                  type="checkbox"
-                  className="sr-only peer"
-                  {...register('is_diaspora')}
-                />
-                <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-[#177353] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#177353]"></div>
+            {/* Diaspora */}
+            <div className="flex items-start gap-3 rounded-[6px] border border-line bg-canvas p-4">
+              <input
+                id="is_diaspora"
+                type="checkbox"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]"
+                {...register('is_diaspora')}
+              />
+              <label htmlFor="is_diaspora">
+                <span className="field-label block">
+                  I currently live outside Nigeria
+                </span>
+                <span className="field-hint mt-0.5 block">
+                  Diaspora accounts can watch and share issues, but cannot
+                  report or back them.
+                </span>
               </label>
             </div>
 
             {error && (
               <div
                 role="alert"
-                className="bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl p-3"
+                className="alert-error"
               >
                 {error}
               </div>
@@ -250,9 +275,9 @@ export default function ProfileSetupPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              className="button button-primary button-block"
             >
-              {loading ? 'Setting up your account...' : 'Complete Setup'}
+              {loading ? 'Setting up your account…' : 'Finish setting up'}
             </button>
           </form>
         </div>

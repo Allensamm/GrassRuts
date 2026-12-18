@@ -2,7 +2,7 @@ import PublicHeader from '@/components/layout/PublicHeader'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Grassruts Government Portal',
+  title: 'Agency portal — Grassruts',
   description: 'Government portal for managing escalated community issues.',
 }
 
@@ -12,9 +12,11 @@ export default function GovernmentLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="min-h-screen bg-[#F7F8F2]">
+    <div className="flex min-h-screen flex-col bg-canvas">
       <PublicHeader />
-      <div id="main-content">{children}</div>
+      <div id="main-content" className="flex flex-1 flex-col">
+        {children}
+      </div>
     </div>
   )
 }

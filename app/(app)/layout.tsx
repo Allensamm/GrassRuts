@@ -49,26 +49,19 @@ export default async function AppLayout({
       lgaId={profile.lga_id}
       isDisaspora={profile.is_diaspora}
     >
-      <div className="min-h-screen bg-[#F7F8F2] flex">
+      <div className="flex min-h-screen bg-canvas">
         <Sidebar profile={profile} unreadNotifications={unreadNotifications} />
 
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex min-w-0 flex-1 flex-col">
           <AppHeader
             profile={profile}
             unreadNotifications={unreadNotifications}
           />
           <OfflineBanner />
-          <main id="main-content" className="flex-1 pb-24 md:pb-0 min-w-0">
+          <main id="main-content" className="min-w-0 flex-1 pb-24 md:pb-0">
             {children}
           </main>
           <BottomNav />
-          <footer className="hidden md:block border-t border-[#E2E8F0] bg-white py-3 px-6 text-center text-xs text-[#637268]">
-            © {new Date().getFullYear()} Grassruts · A{' '}
-            <span className="font-semibold text-[#475569]">
-              join2getherwork
-            </span>{' '}
-            product · The Root of Change
-          </footer>
         </div>
       </div>
     </OfflineProvider>

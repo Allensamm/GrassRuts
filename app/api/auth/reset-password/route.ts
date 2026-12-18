@@ -15,10 +15,18 @@ export async function POST(request: NextRequest) {
     const { password } = schema.parse(body)
     const supabase = await createClient()
 
-    const { error } = await supabase.auth.updateUser({ password })
+    const { data, error } = await supabase.auth.updateUser({ password })
     if (error) return NextResponse.json({ error: error.message }, { status: 400 })
 
-    return NextResponse.json({ success: true })
+    // Agency staff onboarded from the admin console continue to their portal.
+    const { data: official } = await supabase
+      .from('government_users')
+      .select('is_active')
+      .eq('auth_user_id', data.user.id)
+      .maybeSingle()
+    const destination = official?.is_active ? '/government/dashboard' : '/dashboard'
+
+    return NextResponse.json({ success: true, destination })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues[0].message }, { status: 400 })

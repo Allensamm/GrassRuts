@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
+import { isAdminUser } from '@/lib/admin-access'
 
 export async function POST(
   request: NextRequest,
@@ -12,7 +13,7 @@ export async function POST(
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (!user || user.email !== process.env.ADMIN_EMAIL) {
+  if (!isAdminUser(user, process.env.ADMIN_EMAIL)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 

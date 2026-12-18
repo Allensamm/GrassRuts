@@ -17,7 +17,7 @@ const UPDATE_TYPES = [
   },
   {
     value: 'in_progress',
-    label: 'In Progress',
+    label: 'In progress',
     description: 'Work has begun to address this issue',
   },
   {
@@ -42,8 +42,8 @@ export default function GovResponseForm({ issueId, currentStatus }: Props) {
 
   if (currentStatus === 'resolved') {
     return (
-      <div className="bg-green-50 border border-green-100 rounded-2xl p-6 text-center">
-        <p className="text-green-700 font-semibold">
+      <div className="alert-success p-5">
+        <p className="font-semibold">
           This issue has been marked as resolved.
         </p>
       </div>
@@ -80,61 +80,72 @@ export default function GovResponseForm({ issueId, currentStatus }: Props) {
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 p-6">
-      <h2 className="font-semibold text-gray-900 mb-4">
-        Post Official Response
-      </h2>
+    <section className="panel" aria-labelledby="respond-heading">
+      <div className="panel-header">
+        <h2 id="respond-heading">Post an official response</h2>
+        <span className="text-[12.5px] text-ink-3">Published publicly</span>
+      </div>
+      <div className="panel-body">
       {success && (
-        <div className="bg-green-50 border border-green-100 text-green-700 text-sm rounded-xl p-3 mb-4">
+        <div role="status" className="alert-success mb-4">
           Response posted successfully. Citizens have been notified.
         </div>
       )}
-      <form onSubmit={onSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
+      <form onSubmit={onSubmit} className="space-y-5">
+        <fieldset>
+        <legend className="field-label mb-2">Update type</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
           {UPDATE_TYPES.map((type) => (
             <button
               key={type.value}
               type="button"
               onClick={() => setUpdateType(type.value)}
-              className={`text-left p-3 rounded-xl border-2 transition-colors ${
+              aria-pressed={updateType === type.value}
+              className={`rounded-[6px] border p-3 text-left transition-colors ${
                 updateType === type.value
-                  ? 'border-[#177353] bg-[#177353]/5'
-                  : 'border-gray-100 hover:border-gray-200'
+                  ? 'border-brand bg-brand-tint ring-1 ring-brand'
+                  : 'border-line-strong hover:border-ink-3'
               }`}
             >
-              <p className="text-sm font-semibold text-gray-900">
+              <p className="text-[15px] font-semibold text-ink">
                 {type.label}
               </p>
-              <p className="text-xs text-gray-500 mt-0.5">{type.description}</p>
+              <p className="mt-0.5 text-[13px] text-ink-2">{type.description}</p>
             </button>
           ))}
         </div>
+        </fieldset>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Official Message
+          <label htmlFor="gov-message" className="field-label mb-1 block">
+            Message to residents
           </label>
+          <p className="field-hint mb-2">
+            Shown on the issue’s public timeline with your name and department.
+          </p>
           <textarea
             required
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={4}
-            placeholder="Provide an official update to the community..."
-            className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] resize-none"
+            id="gov-message"
+            placeholder="e.g. A repair crew has been scheduled for the week of 12 May."
+            className="textarea"
           />
         </div>
         {error && (
-          <div className="bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl p-3">
+          <div role="alert" className="alert-error">
             {error}
           </div>
         )}
         <button
           type="submit"
           disabled={loading}
-          className="w-full bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors disabled:opacity-60"
+          className="button button-primary"
         >
-          {loading ? 'Posting...' : 'Post Response'}
+          {loading ? 'Posting…' : 'Post response'}
         </button>
       </form>
-    </div>
+      </div>
+    </section>
   )
 }

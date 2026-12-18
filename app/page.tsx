@@ -1,328 +1,594 @@
 import Link from 'next/link'
 import {
   ArrowRight,
-  ArrowUpRight,
+  BadgeCheck,
+  Building2,
+  Check,
+  Landmark,
+  Lock,
   MapPin,
-  Users,
-  CheckCircle2,
-  FileText,
-  ShieldCheck,
-  Waves,
-  Route,
-  Lightbulb,
-  GraduationCap,
-  Sprout,
+  Scale,
 } from 'lucide-react'
 import PublicHeader from '@/components/layout/PublicHeader'
 import PublicFooter from '@/components/layout/PublicFooter'
 import { createClient } from '@/lib/supabase/server'
 import { StatusBadge } from '@/components/ui/Badge'
+import CategoryIcon from '@/components/ui/CategoryIcon'
+import SupportMeter from '@/components/ui/SupportMeter'
+import { CATEGORIES, LIFECYCLE } from '@/lib/categories'
+import { one } from '@/lib/relations'
+import { formatDate, issueRef } from '@/lib/utils'
+import { pinPosition, type MapPin as HeroPin } from '@/lib/nigeria-geo'
+import HeroMap from '@/components/landing/HeroMap'
 
-const JOURNEY = [
+const STATUS_DOT: Record<string, string> = {
+  pending: 'var(--st-pending-dot)',
+  high_priority: 'var(--st-high-dot)',
+  in_review: 'var(--st-review-dot)',
+  resolved: 'var(--st-resolved-dot)',
+  verified: 'var(--st-verified-dot)',
+}
+
+const PRINCIPLES = [
   {
     Icon: MapPin,
-    title: 'Put the problem on the map',
-    text: 'Describe what’s happening in your area.',
-    number: '01',
+    title: 'Tied to real residents',
+    text: 'Reports are locked to the LGA on your account, so support counts reflect people who live with the problem.',
   },
   {
-    Icon: Users,
-    title: 'Bring your neighbours together',
-    text: 'Add evidence and support an existing report.',
-    number: '02',
+    Icon: BadgeCheck,
+    title: 'Residents confirm the fix',
+    text: 'An agency can mark an issue resolved, but it is only verified when the people who reported it agree.',
   },
   {
-    Icon: CheckCircle2,
-    title: 'Follow the response',
-    text: 'Track updates. Help confirm when it’s fixed.',
-    number: '03',
-  },
-]
-const STEPS = [
-  {
-    number: '01',
-    title: 'Report what matters',
-    text: 'Choose a category, describe the issue, and add a location. Photos are helpful, but always optional.',
-    Icon: FileText,
+    Icon: Lock,
+    title: 'Private by default',
+    text: 'Issues are public. Your name, email and account details are not shown on reports.',
   },
   {
-    number: '02',
-    title: 'Build a shared picture',
-    text: 'Neighbours can add their own report. At the reporting threshold, an issue is highlighted as high priority.',
-    Icon: Users,
-  },
-  {
-    number: '03',
-    title: 'Keep the record open',
-    text: 'Follow official updates and help verify a resolution. A priority label is not a guarantee of government action.',
-    Icon: CheckCircle2,
+    Icon: Scale,
+    title: 'Independent and non-partisan',
+    text: 'Grassruts is not run by any government, agency or political party, and is free for everyone to use.',
   },
 ]
 
 export default async function Home() {
   const supabase = await createClient()
-  const [{ data: issues, error }, total, verified] = await Promise.all([
+  const countBy = (status?: string) => {
+    let q = supabase.from('issues').select('id', { count: 'exact', head: true })
+    if (status) q = q.eq('status', status)
+    return q
+  }
+  const [
+    { data: latest, error: latestError },
+    { data: categoryRows },
+    { data: states },
+    { data: mapRows },
+    total,
+    high,
+    review,
+    awaiting,
+    verified,
+  ] = await Promise.all([
     supabase
       .from('issues')
-      .select('id, title, status, community, report_count, created_at')
+      .select(
+        'id, title, status, community, report_count, threshold, created_at, category:categories(slug, name, icon), lga:lgas(name, state:states(name))',
+      )
       .order('created_at', { ascending: false })
-      .limit(3),
-    supabase.from('issues').select('id', { count: 'exact', head: true }),
+      .limit(4),
+    supabase.from('categories').select('slug, government_body'),
+    supabase.from('states').select('id, name').order('name'),
     supabase
       .from('issues')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'verified'),
+      .select(
+        'id, title, status, report_count, threshold, lat, lng, lga:lgas(state:states(name))',
+      )
+      .order('report_count', { ascending: false })
+      .limit(400),
+    countBy(),
+    countBy('high_priority'),
+    countBy('in_review'),
+    countBy('resolved'),
+    countBy('verified'),
   ])
+
+  const authority = new Map(
+    (categoryRows ?? []).map((c) => [c.slug as string, c.government_body]),
+  )
+  const figure = (r: { count: number | null; error: unknown }) =>
+    r.error ? null : (r.count ?? 0)
+
+  const pins: HeroPin[] = (mapRows ?? []).flatMap((row) => {
+    const stateName = one(one(row.lga)?.state)?.name ?? null
+    const position = pinPosition(row.id, row.lat, row.lng, stateName)
+    if (!position) return []
+    return [
+      {
+        id: row.id,
+        ref: issueRef(row.id),
+        title: row.title,
+        status: row.status,
+        support: Math.min(1, row.report_count / Math.max(1, row.threshold)),
+        ...position,
+      },
+    ]
+  })
+  const pinStates = new Set(
+    (mapRows ?? [])
+      .map((row) => one(one(row.lga)?.state)?.name)
+      .filter(Boolean),
+  ).size
+
+  const KPIS = [
+    { label: 'Issues on record', value: figure(total), dot: 'var(--ink)' },
+    {
+      label: 'High priority',
+      value: figure(high),
+      dot: STATUS_DOT.high_priority,
+    },
+    {
+      label: 'Under agency review',
+      value: figure(review),
+      dot: STATUS_DOT.in_review,
+    },
+    {
+      label: 'Awaiting verification',
+      value: figure(awaiting),
+      dot: STATUS_DOT.resolved,
+    },
+    {
+      label: 'Verified fixed',
+      value: figure(verified),
+      dot: STATUS_DOT.verified,
+    },
+  ]
+
   return (
     <>
       <PublicHeader />
       <main id="main-content">
-        <section className="home-hero">
-          <div className="site-container grid items-center gap-12 py-16 lg:grid-cols-[1.15fr_1fr] lg:py-24">
+        {/* ── Hero ─────────────────────────────────────────────────── */}
+        <section className="border-b border-line">
+          <div className="site-container grid items-start gap-12 py-14 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:py-20">
             <div>
-              <p className="eyebrow mb-6 flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#177353]" /> A voice
-                for every community
-              </p>
-              <h1>
-                Small actions.
-                <br />
-                <span className="text-[#177353]">Better places</span>
-                <br />
-                to call home.
+              <p className="eyebrow">Public issue tracker · Nigeria</p>
+              <h1 className="mt-5 text-[clamp(36px,4.6vw,54px)] leading-[1.08]">
+                Report community problems.{' '}
+                <span className="hero-mark">Track what happens next.</span>
               </h1>
-              <p className="mt-7 max-w-lg text-lg leading-8 text-[#52635B]">
-                That broken road. The water that never comes. The streetlight
-                that went out. Make it visible, bring your neighbours together,
-                and follow what happens next.
+              <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">
+                Grassruts is an independent public record of local issues:
+                roads, water, power, health and safety. Residents report and
+                back issues in their LGA. Agencies respond in the open, and the
+                people affected confirm when something is actually fixed.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/report" className="button button-primary">
-                  Report a community issue <ArrowUpRight size={18} />
+                  Report an issue <ArrowRight size={18} aria-hidden="true" />
                 </Link>
                 <Link href="/explore" className="button button-secondary">
-                  See what’s happening <ArrowRight size={17} />
+                  Browse public reports
                 </Link>
               </div>
-              <p className="mt-5 flex items-center gap-2 text-sm text-[#52635B]">
-                <ShieldCheck size={16} /> Free to use. Independent. Community
-                led.
-              </p>
-            </div>
-            <div className="journey-illustration">
-              <div className="journey-top">
-                <span className="eyebrow text-green-100/80">
-                  From a concern to a shared record
-                </span>
-                <Sprout size={28} className="text-[#DAE8A0]" />
-              </div>
-              <h2 className="mb-7 text-3xl font-semibold text-white">
-                Your voice starts
-                <br />
-                something bigger.
-              </h2>
-              <div className="journey-sheet">
-                {JOURNEY.map(({ Icon, title, text, number }) => (
-                  <div key={number} className="journey-step">
-                    <span className="journey-icon">
-                      <Icon size={21} />
-                    </span>
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-[#193D2F]">{title}</h3>
-                      <p className="mt-1 text-sm text-[#52635B]">{text}</p>
-                    </div>
-                    <span className="text-xs font-semibold text-[#66786D]">
-                      {number}
-                    </span>
-                  </div>
+              <ul className="mt-8 grid gap-2.5 text-[15px] text-ink-2 sm:grid-cols-2">
+                {[
+                  'Free for every resident',
+                  'Reports moderated before publishing',
+                  'Account details never shown publicly',
+                  'Fixes verified by the community',
+                ].map((t) => (
+                  <li key={t} className="flex items-start gap-2.5">
+                    <Check
+                      size={18}
+                      className="mt-0.5 shrink-0 text-brand"
+                      aria-hidden="true"
+                    />
+                    {t}
+                  </li>
                 ))}
+              </ul>
+            </div>
+
+            {/* Live map */}
+            <div className="panel overflow-hidden">
+              <div className="panel-header">
+                <h2 className="flex items-center gap-2">
+                  <span className="live-dot" aria-hidden="true" />
+                  Reports across Nigeria
+                </h2>
+                <Link href="/explore?view=map" className="text-link text-sm">
+                  Open full map
+                </Link>
               </div>
-              <div className="mt-6 flex items-center justify-between text-xs text-green-100/80">
-                <span>THE ROOT OF CHANGE</span>
-                <span>Built for Nigeria ↗</span>
+              <HeroMap pins={pins} />
+              <p className="sr-only">
+                A map of Nigeria showing {pins.length} public{' '}
+                {pins.length === 1 ? 'report' : 'reports'} in {pinStates}{' '}
+                {pinStates === 1 ? 'state' : 'states'}. Use the full map or the
+                list of reports to browse them.
+              </p>
+              <div className="panel-footer flex flex-wrap items-center gap-x-4 gap-y-2 text-[12.5px] text-ink-2">
+                {(
+                  [
+                    ['pending', 'Reported'],
+                    ['high_priority', 'High priority'],
+                    ['in_review', 'Under review'],
+                    ['resolved', 'Awaiting verification'],
+                    ['verified', 'Verified'],
+                  ] as const
+                ).map(([status, label]) => (
+                  <span key={status} className="flex items-center gap-1.5">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ background: STATUS_DOT[status] }}
+                      aria-hidden="true"
+                    />
+                    {label}
+                  </span>
+                ))}
+                <span className="ml-auto text-ink-3">
+                  Pin height shows support
+                </span>
               </div>
             </div>
           </div>
         </section>
-        <section className="border-y border-[#DDE5DC] bg-white">
-          <div className="site-container grid grid-cols-2 gap-6 py-7 md:grid-cols-4">
-            <div>
-              <p className="metric-value">
-                {total.error ? '—' : (total.count?.toLocaleString() ?? '0')}
-              </p>
-              <p className="metric-label">Community issues reported</p>
+
+        {/* ── Search ───────────────────────────────────────────────── */}
+        <section className="border-b border-line bg-canvas">
+          <form
+            action="/explore"
+            className="site-container grid items-end gap-3 py-8 md:grid-cols-[1fr_260px_auto]"
+            role="search"
+          >
+            <div className="field">
+              <label htmlFor="home-q" className="field-label">
+                Search the public record
+              </label>
+              <input
+                id="home-q"
+                name="q"
+                type="search"
+                maxLength={100}
+                className="input"
+                placeholder="A road, community or issue, e.g. “borehole”"
+              />
             </div>
-            <div>
-              <p className="metric-value">
-                {verified.error
-                  ? '—'
-                  : (verified.count?.toLocaleString() ?? '0')}
-              </p>
-              <p className="metric-label">Resolutions verified by residents</p>
+            <div className="field">
+              <label htmlFor="home-state" className="field-label">
+                State
+              </label>
+              <select id="home-state" name="state" className="select">
+                <option value="">All states</option>
+                {(states ?? []).map((s) => (
+                  <option key={s.id} value={String(s.id)}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div>
-              <p className="metric-value">One place</p>
-              <p className="metric-label">
-                To follow your community’s concerns
-              </p>
-            </div>
-            <div>
-              <p className="metric-value">Your voice</p>
-              <p className="metric-label">At the centre of every report</p>
-            </div>
-          </div>
+            <button className="button button-primary">Search reports</button>
+          </form>
         </section>
+
+        {/* ── Figures and latest reports ───────────────────────────── */}
         <section className="site-container section-space">
-          <div className="section-heading">
+          <div className="section-heading" data-reveal>
             <div>
-              <p className="eyebrow">Around our communities</p>
-              <h2>
-                Every issue has a place.
-                <br />
-                Every place has people.
-              </h2>
+              <p className="eyebrow">The record so far</p>
+              <h2>Every issue, in public, with its current status</h2>
             </div>
             <Link href="/explore" className="text-link">
-              Explore all issues <ArrowRight size={17} />
+              Explore all reports <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </div>
-          {error ? (
-            <div className="empty-state">
-              <p>Community reports are temporarily unavailable.</p>
-              <Link href="/explore" className="text-link mt-3">
-                Try exploring again <ArrowRight size={16} />
-              </Link>
-            </div>
-          ) : issues?.length ? (
-            <div className="grid gap-5 md:grid-cols-3">
-              {issues.map((issue) => (
-                <Link
-                  key={issue.id}
-                  href={`/issues/${issue.id}`}
-                  className="civic-card flex flex-col p-6 transition hover:-translate-y-1 hover:border-[#177353]"
-                >
-                  <StatusBadge status={issue.status} />
-                  <h3 className="mb-5 mt-5 text-lg font-semibold leading-7">
-                    {issue.title}
-                  </h3>
-                  <p className="mb-5 flex items-center gap-2 text-sm text-[#52635B]">
-                    <MapPin size={15} />
-                    {issue.community || 'Community report'}
-                  </p>
-                  <div className="mt-auto flex justify-between border-t border-[#E4E9E2] pt-4 text-sm">
-                    <span>
-                      {issue.report_count} resident report
-                      {issue.report_count !== 1 ? 's' : ''}
-                    </span>
-                    <ArrowUpRight size={19} className="text-[#177353]" />
-                  </div>
-                </Link>
+          <div className="grid items-start gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+            <dl className="grid grid-cols-2 gap-3" data-reveal-stagger>
+              {KPIS.map((k) => (
+                <div key={k.label} className="kpi">
+                  <dt className="kpi-label">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ background: k.dot }}
+                      aria-hidden="true"
+                    />
+                    {k.label}
+                  </dt>
+                  <dd
+                    className="kpi-value"
+                    data-count={k.value ?? undefined}
+                  >
+                    {k.value == null ? '—' : k.value.toLocaleString('en-NG')}
+                  </dd>
+                </div>
               ))}
-            </div>
-          ) : (
-            <div className="empty-state">
-              <Sprout size={36} className="mx-auto mb-4 text-[#177353]" />
-              <h3 className="text-xl font-semibold">
-                Your community’s next chapter starts here.
-              </h3>
-              <p className="mt-2 mb-5">
-                No public reports yet. Be the first to document an issue in your
-                area.
-              </p>
-              <Link href="/report" className="button button-primary">
-                Make the first report <ArrowUpRight size={17} />
-              </Link>
-            </div>
-          )}
-        </section>
-        <section className="bg-[#EDF2E8] section-space" id="how-it-works">
-          <div className="site-container">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">Participation made practical</p>
-                <h2>
-                  A clearer path from
-                  <br />
-                  “someone should” to “we can”.
-                </h2>
+              <div className="kpi">
+                <dt className="kpi-label">
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full bg-line-strong"
+                    aria-hidden="true"
+                  />
+                  States with reports
+                </dt>
+                <dd className="kpi-value">
+                  <span data-count={pinStates}>{pinStates}</span>
+                  <span className="text-[15px] font-normal text-ink-3"> / 37</span>
+                </dd>
               </div>
-              <p className="max-w-sm text-[#52635B] leading-7">
-                One report creates a record. A community makes it harder to
-                overlook.
+            </dl>
+
+            <div className="panel overflow-hidden">
+              <div className="panel-header">
+                <h2 className="flex items-center gap-2">
+                  <span
+                    className="relative flex h-2 w-2"
+                    aria-hidden="true"
+                  >
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-50" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-brand" />
+                  </span>
+                  Latest public reports
+                </h2>
+                <Link href="/explore" className="text-link text-sm">
+                  View all
+                </Link>
+              </div>
+              {latestError ? (
+                <p className="panel-body text-ink-2">
+                  Reports are temporarily unavailable.{' '}
+                  <Link href="/explore" className="prose-link">
+                    Try the full list
+                  </Link>
+                  .
+                </p>
+              ) : latest?.length ? (
+                <ul>
+                  {latest.map((issue) => {
+                    const category = one(issue.category)
+                    const lga = one(issue.lga)
+                    const state = one(lga?.state)
+                    return (
+                      <li
+                        key={issue.id}
+                        className="border-b border-line px-5 py-4 last:border-0"
+                      >
+                        <div className="flex items-center justify-between gap-3 text-[12.5px] text-ink-3">
+                          <span className="mono">{issueRef(issue.id)}</span>
+                          <time dateTime={issue.created_at}>
+                            {formatDate(issue.created_at)}
+                          </time>
+                        </div>
+                        <Link
+                          href={`/issues/${issue.id}`}
+                          className="mt-1 block font-semibold leading-snug text-ink underline-offset-4 hover:underline"
+                        >
+                          {issue.title}
+                        </Link>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13.5px] text-ink-2">
+                          <CategoryIcon
+                            category={category}
+                            size={14}
+                            className="text-ink-3"
+                          />
+                          {category?.name ?? 'Other'}
+                          {lga?.name && (
+                            <>
+                              <span className="text-line-strong">·</span>
+                              {[issue.community, lga.name, state?.name]
+                                .filter(Boolean)
+                                .join(', ')}
+                            </>
+                          )}
+                        </p>
+                        <div className="mt-3 flex items-center gap-4">
+                          <StatusBadge status={issue.status} />
+                          <SupportMeter
+                            count={issue.report_count}
+                            threshold={issue.threshold}
+                            className="flex-1"
+                          />
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <div className="panel-body text-center">
+                  <p className="font-semibold">No public reports yet</p>
+                  <p className="mt-1 text-sm text-ink-2">
+                    The first report in your area starts the record.
+                  </p>
+                  <Link
+                    href="/report"
+                    className="button button-primary button-sm mt-4"
+                  >
+                    Make the first report
+                  </Link>
+                </div>
+              )}
+              <div className="panel-footer text-[12.5px] text-ink-3">
+                Updated live from the public database. Support counts show
+                residents backing each issue, out of the threshold of 50.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── Lifecycle ────────────────────────────────────────────── */}
+        <section
+          id="how-it-works"
+          className="scroll-mt-8 border-y border-line bg-canvas"
+        >
+          <div className="site-container section-space">
+            <div className="section-heading" data-reveal>
+              <div>
+                <p className="eyebrow">How an issue moves</p>
+                <h2>From a single report to a verified fix</h2>
+                <p className="lede">
+                  Each stage is recorded on the issue’s public timeline. A high
+                  priority flag shows community support. It is not a guarantee
+                  that an agency will act.
+                </p>
+              </div>
+            </div>
+            <ol className="grid gap-3 md:grid-cols-5" data-reveal-stagger>
+              {LIFECYCLE.map((stage, i) => (
+                <li
+                  key={stage.status}
+                  className="panel flex flex-col border-t-[3px] p-5"
+                  style={{ borderTopColor: STATUS_DOT[stage.status] }}
+                >
+                  <span className="mono text-[12.5px] text-ink-3">
+                    Stage {i + 1}
+                  </span>
+                  <StatusBadge status={stage.status} className="mt-3" />
+                  <p className="mt-4 text-[15px] leading-relaxed text-ink-2">
+                    {stage.text}
+                  </p>
+                  <p className="mt-auto pt-5 text-[13px] text-ink-3">
+                    Who acts:{' '}
+                    <span className="font-semibold text-ink">
+                      {stage.actor}
+                    </span>
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* ── Categories ───────────────────────────────────────────── */}
+        <section className="site-container section-space">
+          <div className="section-heading" data-reveal>
+            <div>
+              <p className="eyebrow">What you can report</p>
+              <h2>Shared problems with public services</h2>
+              <p className="lede">
+                Each category lists the authority usually responsible, so the
+                right people can find the record.
               </p>
             </div>
-            <div className="grid gap-6 md:grid-cols-3">
-              {STEPS.map(({ number, title, text, Icon }) => (
-                <div key={number} className="border-t border-[#B9CCB9] pt-6">
-                  <div className="mb-7 flex justify-between">
-                    <Icon size={27} className="text-[#177353]" />
-                    <span className="text-sm text-[#52635B]">{number}</span>
-                  </div>
-                  <h3 className="mb-3 text-xl font-semibold">{title}</h3>
-                  <p className="leading-7 text-[#52635B]">{text}</p>
+          </div>
+          <ul
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+            data-reveal-stagger
+          >
+            {CATEGORIES.map((c) => (
+              <li key={c.slug}>
+                <Link
+                  href={`/explore?category=${c.slug}`}
+                  className="panel card-link flex h-full flex-col p-5"
+                >
+                  <CategoryIcon slug={c.slug} tile size={20} />
+                  <span className="mt-4 font-semibold text-ink">{c.name}</span>
+                  <span className="mt-1 text-[14px] leading-snug text-ink-2">
+                    {c.description}
+                  </span>
+                  {authority.get(c.slug) && (
+                    <span className="mt-4 flex items-start gap-2 border-t border-line pt-3 text-[13px] leading-snug text-ink-3">
+                      <Landmark
+                        size={14}
+                        className="mt-0.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      {authority.get(c.slug)}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="callout callout-neutral mt-6" data-reveal>
+            <strong>Not for:</strong> personal disputes, requests for money,
+            or emergencies. If someone is in immediate danger, call{' '}
+            <strong>112</strong>.
+          </p>
+        </section>
+
+        {/* ── Principles ───────────────────────────────────────────── */}
+        <section className="border-t border-line">
+          <div className="site-container section-space">
+            <div className="section-heading" data-reveal>
+              <div>
+                <p className="eyebrow">Built for accountability</p>
+                <h2>Rules that keep the record credible</h2>
+              </div>
+            </div>
+            <div
+              className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4"
+              data-reveal-stagger
+            >
+              {PRINCIPLES.map(({ Icon, title, text }) => (
+                <div key={title}>
+                  <span className="icon-tile">
+                    <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <h3 className="mt-4 text-[17px]">{title}</h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-ink-2">
+                    {text}
+                  </p>
                 </div>
               ))}
             </div>
           </div>
         </section>
-        <section className="site-container section-space">
-          <div className="section-heading">
+
+        {/* ── Agencies ─────────────────────────────────────────────── */}
+        <section className="bg-ink text-white">
+          <div
+            className="site-container grid gap-10 py-16 lg:grid-cols-[1.2fr_1fr] lg:items-center"
+            data-reveal
+          >
             <div>
-              <p className="eyebrow">The everyday things that matter</p>
-              <h2>
-                Better services.
-                <br />
-                Stronger neighbourhoods.
+              <p className="eyebrow text-[#aab3bd]">
+                <Building2 size={14} aria-hidden="true" /> For public agencies
+              </p>
+              <h2 className="mt-4 text-[clamp(24px,2.6vw,32px)] text-white">
+                See the issues in the areas you cover and respond on the
+                record.
               </h2>
+              <p className="mt-4 max-w-xl leading-relaxed text-[#c9d0d7]">
+                Each agency is onboarded with the states, LGAs and categories it
+                is responsible for, and its staff see only those issues. Updates
+                you post appear on each issue’s public timeline.
+              </p>
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {[
-              { name: 'Roads & drainage', slug: 'infrastructure', Icon: Route },
-              { name: 'Clean water', slug: 'water', Icon: Waves },
-              { name: 'Electricity', slug: 'electricity', Icon: Lightbulb },
-              {
-                name: 'Schools & learning',
-                slug: 'education',
-                Icon: GraduationCap,
-              },
-            ].map(({ name, slug, Icon }) => (
-              <Link
-                href={`/explore?category=${slug}`}
-                key={slug}
-                className="civic-card p-6 hover:border-[#177353]"
-              >
-                <Icon size={27} className="mb-6 text-[#177353]" />
-                <p className="font-semibold">{name}</p>
-                <span className="mt-2 flex items-center gap-2 text-sm text-[#52635B]">
-                  See reports <ArrowUpRight size={15} />
-                </span>
+            <div className="flex flex-wrap gap-3 lg:justify-end">
+              <Link href="/government" className="button button-inverse">
+                Agency sign in
               </Link>
-            ))}
+              <a
+                href="mailto:gov@grassrut.com"
+                className="button border-[#5a6470] text-white hover:bg-white/10"
+              >
+                Request official access
+              </a>
+            </div>
           </div>
         </section>
-        <section className="site-container pb-20">
-          <div className="community-callout">
+
+        {/* ── Join ─────────────────────────────────────────────────── */}
+        <section className="site-container section-space">
+          <div
+            className="panel flex flex-col gap-6 p-8 md:flex-row md:items-center md:justify-between"
+            data-reveal
+          >
             <div>
-              <p className="eyebrow text-[#DAE8A0]">
-                Home is worth showing up for
-              </p>
-              <h2 className="mt-3 text-3xl font-semibold leading-tight sm:text-4xl">
-                A better community
-                <br />
-                starts with your next step.
-              </h2>
-              <p className="mt-4 max-w-lg text-green-100/80">
-                Living here or following from abroad, there’s a part for you to
-                play.
+              <h2 className="text-2xl">Live in Nigeria, or follow from abroad?</h2>
+              <p className="mt-2 max-w-2xl text-ink-2">
+                Residents can report and back issues in their LGA. People in the
+                diaspora can watch communities and share what’s happening.
               </p>
             </div>
-            <Link
-              href="/signup"
-              className="button bg-[#DAE8A0] text-[#183D2E] hover:bg-white"
-            >
-              Join your community <ArrowUpRight size={18} />
-            </Link>
+            <div className="flex shrink-0 flex-wrap gap-3">
+              <Link href="/signup" className="button button-primary">
+                Create a free account
+              </Link>
+              <Link href="/login" className="button button-secondary">
+                Sign in
+              </Link>
+            </div>
           </div>
         </section>
       </main>
