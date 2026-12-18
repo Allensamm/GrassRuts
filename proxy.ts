@@ -7,6 +7,7 @@ const PROTECTED_PATHS = [
   '/profile',
   '/notifications',
   '/my-reports',
+  '/signup/profile',
 ]
 
 // State-mutating methods we want to protect from cross-site forgery
@@ -16,6 +17,7 @@ const CSRF_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const CSRF_EXEMPT = ['/api/public/']
 
 function originMatchesHost(request: NextRequest): boolean {
+  if (request.headers.get('sec-fetch-site') === 'cross-site') return false
   const origin = request.headers.get('origin')
   if (!origin) return true // no Origin = same-origin or server-to-server
   try {
@@ -69,6 +71,14 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   const path = request.nextUrl.pathname
+  const redirectWithCookies = (destination: string) => {
+    const response = NextResponse.redirect(new URL(destination, request.url))
+    supabaseResponse.cookies
+      .getAll()
+      .forEach((cookie) => response.cookies.set(cookie))
+    response.headers.set('Cache-Control', 'private, no-store')
+    return response
+  }
 
   // Skip auth checks for the public government API
   if (path.startsWith('/api/public/')) {
@@ -77,12 +87,12 @@ export async function proxy(request: NextRequest) {
 
   // Redirect authenticated users away from auth pages
   if (user && (path === '/login' || path === '/signup')) {
-    return NextResponse.redirect(new URL('/dashboard', request.url))
+    return redirectWithCookies('/dashboard')
   }
 
   // Redirect unauthenticated users away from protected pages
   if (!user && PROTECTED_PATHS.some((p) => path.startsWith(p))) {
-    return NextResponse.redirect(new URL('/login', request.url))
+    return redirectWithCookies('/login')
   }
 
   return supabaseResponse

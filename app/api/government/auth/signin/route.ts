@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { rateLimit, getClientIp } from '@/lib/rate-limit'
 import { z } from 'zod'
+import { getGovernmentContext } from '@/lib/government'
 
 const schema = z.object({
   email: z.string().email(),
@@ -49,14 +50,10 @@ export async function POST(request: NextRequest) {
         { status: 401 },
       )
 
-    // Verify this user is an active government official
-    const { data: govUser } = await supabase
-      .from('government_users')
-      .select('id, is_active')
-      .eq('auth_user_id', data.user.id)
-      .single()
+    // Verify this user is an active official of an active agency
+    const context = await getGovernmentContext(supabase, data.user.id)
 
-    if (!govUser || !govUser.is_active) {
+    if (!context) {
       await supabase.auth.signOut()
       return NextResponse.json(
         {

@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { timeAgo } from '@/lib/utils'
+import PageIntro from '@/components/ui/PageIntro'
+import SupportMeter from '@/components/ui/SupportMeter'
 import {
   Bell,
   TrendingUp,
@@ -85,182 +87,180 @@ export default async function NotificationsPage() {
 
   return (
     <div className="app-content">
-      <div className="flex gap-8 items-start">
-        {/* Notifications list */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between mb-5">
-            <div>
-              <p className="eyebrow">Grassruts / notifications</p>
-              <h1 className="text-3xl font-semibold text-[#183D2E] mt-2">
-                Keep up with your community.
-              </h1>
-              {unreadIds.length > 0 && (
-                <p className="text-sm text-gray-500 mt-0.5">
-                  {unreadIds.length} new
-                </p>
-              )}
-            </div>
-          </div>
-
+      <PageIntro
+        eyebrow="Updates"
+        title="Updates on issues you follow"
+        description={
+          unreadIds.length > 0
+            ? `${unreadIds.length} new since your last visit. Opening this page marks them as read.`
+            : 'Escalations, agency responses and verification requests for issues you’ve reported.'
+        }
+      />
+      <div className="flex items-start gap-6">
+        <section className="min-w-0 flex-1" aria-label="Notifications">
           {!notifications || notifications.length === 0 ? (
-            <div className="text-center py-16">
-              <Bell size={40} className="mx-auto text-gray-200 mb-3" />
-              <p className="font-semibold text-gray-700 mb-1">
-                No notifications yet
-              </p>
-              <p className="text-sm text-gray-500">
-                You&apos;ll be notified when issues you&apos;ve reported reach
-                the escalation threshold.
+            <div className="empty-state">
+              <Bell size={28} className="mx-auto text-ink-3" aria-hidden="true" />
+              <p className="mt-3 font-semibold text-ink">No updates yet</p>
+              <p className="mt-1 text-sm">
+                We’ll let you know when an issue you reported is escalated,
+                answered or marked resolved.
               </p>
             </div>
           ) : (
-            <div className="space-y-2">
-              {notifications.map((n) => (
-                <Link
-                  key={n.id}
-                  href={n.issue_id ? `/issues/${n.issue_id}` : '/notifications'}
-                  className={`block bg-white border rounded-2xl p-4 transition-colors hover:bg-gray-50 ${
-                    !n.is_read && unreadIds.includes(n.id)
-                      ? 'border-[#177353]/30 bg-[#E8F5EE]/30'
-                      : 'border-gray-100'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-gray-900">
-                        {n.title}
-                      </p>
-                      <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
-                        {n.message}
-                      </p>
-                    </div>
-                    <span className="text-xs text-gray-500 shrink-0">
-                      {timeAgo(n.created_at)}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Right panel */}
-        <aside className="hidden lg:block w-72 shrink-0 space-y-4 sticky top-20">
-          {/* LGA stats */}
-          {lga && (
-            <div className="bg-white border border-gray-100 rounded-2xl p-5">
-              <p className="text-xs text-gray-500 mb-3 font-medium uppercase tracking-wide">
-                {lga.name} Overview
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-gray-50 rounded-xl p-3">
-                  <p className="text-2xl font-bold text-gray-900">
-                    {lgaStats.total}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-0.5">Total issues</p>
-                </div>
-                <div className="bg-red-50 rounded-xl p-3">
-                  <p className="text-2xl font-bold text-red-500">
-                    {lgaStats.high_priority}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-0.5">High priority</p>
-                </div>
-                <div className="bg-yellow-50 rounded-xl p-3">
-                  <p className="text-2xl font-bold text-yellow-600">
-                    {lgaStats.pending}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-0.5">Pending</p>
-                </div>
-                <div className="bg-green-50 rounded-xl p-3">
-                  <p className="text-2xl font-bold text-[#177353]">
-                    {lgaStats.resolved}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-0.5">Resolved</p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* High priority issues */}
-          {highPriorityIssues.length > 0 && (
-            <div className="bg-white border border-gray-100 rounded-2xl p-5">
-              <div className="flex items-center gap-2 mb-3">
-                <TrendingUp size={14} className="text-red-500" />
-                <h3 className="text-sm font-semibold text-gray-900">
-                  Urgent in your area
-                </h3>
-              </div>
-              <div className="space-y-3">
-                {highPriorityIssues.map((issue) => (
-                  <Link
-                    key={issue.id}
-                    href={`/issues/${issue.id}`}
-                    className="block group"
-                  >
-                    <p className="text-xs font-medium text-gray-800 group-hover:text-[#177353] transition-colors leading-snug line-clamp-2">
-                      {issue.title}
-                    </p>
-                    <div className="flex items-center gap-1 mt-1">
-                      <div className="flex-1 h-1 bg-gray-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-red-500 rounded-full"
-                          style={{
-                            width: `${Math.min((issue.report_count / issue.threshold) * 100, 100)}%`,
-                          }}
-                        />
+            <ul className="panel divide-y divide-line overflow-hidden">
+              {notifications.map((n) => {
+                const isNew = unreadIds.includes(n.id)
+                return (
+                  <li key={n.id}>
+                    <Link
+                      href={n.issue_id ? `/issues/${n.issue_id}` : '/notifications'}
+                      className={`flex items-start gap-3 px-5 py-4 transition-colors hover:bg-canvas ${
+                        isNew ? 'bg-brand-tint/50' : ''
+                      }`}
+                    >
+                      <span
+                        className={`mt-2 h-2 w-2 shrink-0 rounded-full ${
+                          isNew ? 'bg-brand' : 'bg-transparent'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                          <p className="font-semibold text-ink">
+                            {n.title}
+                            {isNew && <span className="sr-only"> (new)</span>}
+                          </p>
+                          <time
+                            dateTime={n.created_at}
+                            className="mono text-[12.5px] text-ink-3"
+                          >
+                            {timeAgo(n.created_at)}
+                          </time>
+                        </div>
+                        <p className="mt-0.5 text-[14.5px] leading-relaxed text-ink-2">
+                          {n.message}
+                        </p>
                       </div>
-                      <span className="text-xs text-gray-500 shrink-0">
-                        {issue.report_count}/{issue.threshold}
-                      </span>
-                    </div>
-                  </Link>
-                ))}
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+
+        <aside className="sticky top-24 hidden w-80 shrink-0 space-y-4 lg:block">
+          {lga && (
+            <section className="panel" aria-labelledby="lga-overview">
+              <div className="panel-header">
+                <h2 id="lga-overview">{lga.name} at a glance</h2>
               </div>
-            </div>
+              <dl className="grid grid-cols-2 gap-px bg-line">
+                {[
+                  { label: 'On record', value: lgaStats.total, dot: 'var(--ink)' },
+                  { label: 'High priority', value: lgaStats.high_priority, dot: 'var(--st-high-dot)' },
+                  { label: 'Reported', value: lgaStats.pending, dot: 'var(--st-pending-dot)' },
+                  { label: 'Resolved', value: lgaStats.resolved, dot: 'var(--st-resolved-dot)' },
+                ].map((k) => (
+                  <div key={k.label} className="bg-white px-4 py-3">
+                    <dt className="flex items-center gap-1.5 text-[12.5px] text-ink-2">
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ background: k.dot }}
+                        aria-hidden="true"
+                      />
+                      {k.label}
+                    </dt>
+                    <dd className="mt-1 text-[22px] font-semibold tabular text-ink">
+                      {k.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
           )}
 
-          {/* Notification types legend */}
-          <div className="bg-white border border-gray-100 rounded-2xl p-5">
-            <h3 className="text-sm font-semibold text-gray-900 mb-3">
-              Notification types
-            </h3>
-            <ul className="space-y-2.5">
+          {highPriorityIssues.length > 0 && (
+            <section className="panel" aria-labelledby="urgent-heading">
+              <div className="panel-header">
+                <h2 id="urgent-heading" className="flex items-center gap-2">
+                  <TrendingUp
+                    size={15}
+                    className="text-[var(--st-high-dot)]"
+                    aria-hidden="true"
+                  />
+                  High priority in your LGA
+                </h2>
+              </div>
+              <ul className="divide-y divide-line">
+                {highPriorityIssues.map((issue) => (
+                  <li key={issue.id}>
+                    <Link
+                      href={`/issues/${issue.id}`}
+                      className="block px-5 py-3 hover:bg-canvas"
+                    >
+                      <p className="line-clamp-2 text-[14px] font-medium leading-snug text-ink">
+                        {issue.title}
+                      </p>
+                      <SupportMeter
+                        count={issue.report_count}
+                        threshold={issue.threshold}
+                        className="mt-2"
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="panel" aria-labelledby="types-heading">
+            <div className="panel-header">
+              <h2 id="types-heading">What you’ll be told about</h2>
+            </div>
+            <ul className="panel-body space-y-3">
               {[
                 {
                   icon: TrendingUp,
-                  color: 'text-red-500',
-                  label: 'High Priority',
-                  desc: 'Community support reached its threshold',
+                  color: 'var(--st-high-dot)',
+                  label: 'Escalation',
+                  desc: 'An issue reached the community threshold',
                 },
                 {
                   icon: AlertCircle,
-                  color: 'text-blue-500',
-                  label: 'In Review',
-                  desc: 'Government acknowledged it',
+                  color: 'var(--st-review-dot)',
+                  label: 'Agency response',
+                  desc: 'An official acknowledged or updated it',
                 },
                 {
                   icon: CheckCircle2,
-                  color: 'text-[#177353]',
-                  label: 'Resolved',
-                  desc: 'Issue marked as resolved',
+                  color: 'var(--st-resolved-dot)',
+                  label: 'Verification request',
+                  desc: 'An agency says it is fixed — confirm or reject',
                 },
                 {
                   icon: Clock,
-                  color: 'text-gray-500',
-                  label: 'Updates',
-                  desc: 'New activity on your reports',
+                  color: 'var(--ink-3)',
+                  label: 'Activity',
+                  desc: 'Other changes on issues you reported',
                 },
               ].map(({ icon: Icon, color, label, desc }) => (
                 <li key={label} className="flex items-start gap-2.5">
-                  <Icon size={14} className={`${color} mt-0.5 shrink-0`} />
+                  <Icon
+                    size={15}
+                    className="mt-0.5 shrink-0"
+                    style={{ color }}
+                    aria-hidden="true"
+                  />
                   <div>
-                    <p className="text-xs font-medium text-gray-700">{label}</p>
-                    <p className="text-xs text-gray-500">{desc}</p>
+                    <p className="text-[14px] font-semibold text-ink">{label}</p>
+                    <p className="text-[13px] text-ink-2">{desc}</p>
                   </div>
                 </li>
               ))}
             </ul>
-          </div>
+          </section>
         </aside>
       </div>
     </div>

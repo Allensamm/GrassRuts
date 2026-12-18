@@ -46,16 +46,21 @@ export default function WatchlistButton({
       <button
         onClick={toggle}
         disabled={loading}
-        className={`flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-xl border transition-colors disabled:opacity-60 ${
-          watching
-            ? 'bg-[#177353] text-white border-[#177353]'
-            : 'bg-white text-gray-600 border-gray-200 hover:border-[#177353] hover:text-[#177353]'
-        }`}
+        aria-pressed={watching}
+        className={`button button-sm ${watching ? 'button-primary' : 'button-secondary'}`}
       >
-        {watching ? <EyeOff size={14} /> : <Eye size={14} />}
+        {watching ? (
+          <EyeOff size={15} aria-hidden="true" />
+        ) : (
+          <Eye size={15} aria-hidden="true" />
+        )}
         {watching ? `Watching ${lgaName}` : `Watch ${lgaName}`}
       </button>
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {error && (
+        <p role="alert" className="text-[13px] font-semibold text-error">
+          {error}
+        </p>
+      )}
     </div>
   )
 }

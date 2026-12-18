@@ -2,6 +2,8 @@ import { one, pageNumber } from '@/lib/relations'
 import { createClient } from '@/lib/supabase/server'
 import PageIntro from '@/components/ui/PageIntro'
 import Link from 'next/link'
+import { List, Map as MapIcon, Plus, Search, SlidersHorizontal } from 'lucide-react'
+import { CATEGORIES, STATUSES } from '@/lib/categories'
 import ExploreFilters from '@/components/issues/ExploreFilters'
 import ExploreView from '@/components/issues/ExploreView'
 import type { IssueStatus } from '@/types'
@@ -98,7 +100,7 @@ export default async function ExplorePage({ searchParams }: Props) {
       return {
         ...issue,
         category: cat,
-        lga,
+        lga: lga ? { ...lga, state: st } : null,
         _category: cat,
         _lga: lga,
         _state: st,
@@ -120,70 +122,196 @@ export default async function ExplorePage({ searchParams }: Props) {
     lga_name: issue._lga?.name ?? '',
   }))
 
-  return (
-    <div>
-      <PageIntro
-        eyebrow="A shared picture of Nigeria"
-        title="Explore your community."
-        description="See what people are reporting, where support is growing, and which changes residents have verified."
-        action={
-          <Link href="/report" className="button button-primary">
-            Report an issue ↗
-          </Link>
-        }
-      />
-      <form action="/explore" className="mb-6 flex gap-3">
-        <label className="flex-1">
-          <span className="sr-only">Search issue titles</span>
-          <input
-            name="q"
-            type="search"
-            defaultValue={q}
-            maxLength={100}
-            placeholder="Search for a road, community, or issue…"
-            className="w-full rounded-xl border border-[#CAD7C8] bg-white px-4 py-3"
-          />
-        </label>
-        <button className="button button-primary">Search</button>
-      </form>
-      <ExploreFilters
-        states={states ?? []}
-        activeCategory={category}
-        activeStatus={status}
-        activeState={stateFilter}
-        activeView={view ?? 'list'}
-      />
+  const total = count ?? 0
+  const firstShown = total === 0 ? 0 : (currentPage - 1) * 24 + 1
+  const lastShown = Math.min(currentPage * 24, total)
+  const baseParams = {
+    ...(category ? { category } : {}),
+    ...(status ? { status } : {}),
+    ...(stateFilter ? { state: stateFilter } : {}),
+    ...(q ? { q } : {}),
+  }
+  const viewHref = (v?: string) => {
+    const p = new URLSearchParams({ ...baseParams, ...(v ? { view: v } : {}) })
+    const qs = p.toString()
+    return `/explore${qs ? `?${qs}` : ''}`
+  }
+  const pageHref = (n: number) =>
+    `/explore?${new URLSearchParams({ ...baseParams, ...(view ? { view } : {}), page: String(n) })}`
+  const activeStateName = states?.find((s) => String(s.id) === stateFilter)
+    ?.name
+  const activeCategoryName = CATEGORIES.find((c) => c.slug === category)?.name
+  const activeStatusName = STATUSES.find((s) => s.value === status)?.label
+  const summary = [activeStatusName, activeCategoryName, activeStateName]
+    .filter(Boolean)
+    .join(' · ')
 
-      {error && (
-        <p role="alert" className="my-5 rounded-xl bg-red-50 p-4 text-red-800">
-          Reports could not be loaded. Please refresh to try again.
-        </p>
-      )}
-      <p className="my-5 text-sm text-[#52635B]">
-        {count ?? 0} matching reports · Page {currentPage}
-      </p>
-      <div className="mt-4">
-        <ExploreView
-          issues={issues}
-          mapIssues={mapIssues}
-          isMapView={isMapView}
-        />
+  const filters = (prefix: string) => (
+    <ExploreFilters
+      states={states ?? []}
+      activeCategory={category}
+      activeStatus={status}
+      activeState={stateFilter}
+      idPrefix={prefix}
+    />
+  )
+
+  return (
+    <>
+      <div className="page-header">
+        <div className="site-container pt-7 pb-8">
+          <nav aria-label="Breadcrumb" className="breadcrumb">
+            <Link href="/">Home</Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Public reports</span>
+          </nav>
+          <PageIntro
+            title="Public reports"
+            description="Every issue reported on Grassruts, with its current status and how many residents back it. Anyone can browse. You need an account to report or add support."
+            action={
+              <Link href="/report" className="button button-primary">
+                <Plus size={18} aria-hidden="true" /> Report an issue
+              </Link>
+            }
+          />
+          <form
+            action="/explore"
+            role="search"
+            className="flex flex-col gap-3 sm:flex-row"
+          >
+            {category && <input type="hidden" name="category" value={category} />}
+            {status && <input type="hidden" name="status" value={status} />}
+            {stateFilter && (
+              <input type="hidden" name="state" value={stateFilter} />
+            )}
+            {view && <input type="hidden" name="view" value={view} />}
+            <label className="relative flex-1">
+              <span className="sr-only">Search issue titles</span>
+              <Search
+                size={18}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3"
+                aria-hidden="true"
+              />
+              <input
+                name="q"
+                type="search"
+                defaultValue={q}
+                maxLength={100}
+                placeholder="Search by road, community or issue"
+                className="input pl-10"
+              />
+            </label>
+            <button className="button button-primary">Search</button>
+          </form>
+        </div>
       </div>
-      <nav aria-label="Report pages" className="mt-7 flex justify-end gap-3">
-        {[currentPage - 1, currentPage + 1]
-          .filter(
-            (p) => p >= 1 && (p < currentPage || (p - 1) * 24 < (count ?? 0)),
-          )
-          .map((p) => (
-            <Link
-              key={p}
-              className="button button-secondary"
-              href={`/explore?${new URLSearchParams({ ...(category ? { category } : {}), ...(status ? { status } : {}), ...(stateFilter ? { state: stateFilter } : {}), ...(q ? { q } : {}), ...(view ? { view } : {}), page: String(p) })}`}
+
+      <div className="site-container grid gap-8 py-8 lg:grid-cols-[248px_minmax(0,1fr)]">
+        <aside className="hidden lg:block" aria-label="Filters">
+          <div className="sticky top-6">{filters('desktop')}</div>
+        </aside>
+
+        <section aria-labelledby="results-heading" className="min-w-0">
+          <details className="panel mb-4 lg:hidden">
+            <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 font-semibold">
+              <SlidersHorizontal size={16} aria-hidden="true" /> Filters
+              {summary && (
+                <span className="truncate text-sm font-normal text-ink-2">
+                  · {summary}
+                </span>
+              )}
+            </summary>
+            <div className="border-t border-line p-4">{filters('mobile')}</div>
+          </details>
+
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="results-heading" className="text-[18px]">
+                {total.toLocaleString('en-NG')} report{total === 1 ? '' : 's'}
+                {q && (
+                  <span className="font-normal text-ink-2">
+                    {' '}
+                    matching “{q.slice(0, 100)}”
+                  </span>
+                )}
+              </h2>
+              <p className="mt-0.5 text-[13.5px] text-ink-3">
+                {summary ? `${summary} · ` : ''}Sorted by most supported
+              </p>
+            </div>
+            <div
+              className="inline-flex rounded-[6px] border border-line-strong bg-white p-0.5"
+              role="group"
+              aria-label="View"
             >
-              {p < currentPage ? 'Previous' : 'Next'}
-            </Link>
-          ))}
-      </nav>
-    </div>
+              {[
+                { v: undefined, label: 'List', Icon: List },
+                { v: 'map', label: 'Map', Icon: MapIcon },
+              ].map(({ v, label, Icon }) => {
+                const active = v === 'map' ? isMapView : !isMapView
+                return (
+                  <Link
+                    key={label}
+                    href={viewHref(v)}
+                    scroll={false}
+                    aria-current={active ? 'true' : undefined}
+                    className={`flex min-h-9 items-center gap-1.5 rounded-[4px] px-3 text-sm font-semibold ${
+                      active ? 'bg-ink text-white' : 'text-ink-2 hover:text-ink'
+                    }`}
+                  >
+                    <Icon size={15} aria-hidden="true" /> {label}
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+
+          {error && (
+            <p role="alert" className="alert-error mb-4">
+              Reports could not be loaded. Please refresh to try again.
+            </p>
+          )}
+
+          <ExploreView
+            issues={issues}
+            mapIssues={mapIssues}
+            isMapView={isMapView}
+          />
+
+          {total > 0 && (
+            <nav
+              aria-label="Report pages"
+              className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-2"
+            >
+              <span>
+                Showing{' '}
+                <span className="mono text-ink">
+                  {firstShown}–{lastShown}
+                </span>{' '}
+                of <span className="mono text-ink">{total}</span>
+              </span>
+              <div className="flex gap-2">
+                {currentPage > 1 && (
+                  <Link
+                    className="button button-secondary button-sm"
+                    href={pageHref(currentPage - 1)}
+                  >
+                    Previous
+                  </Link>
+                )}
+                {currentPage * 24 < total && (
+                  <Link
+                    className="button button-secondary button-sm"
+                    href={pageHref(currentPage + 1)}
+                  >
+                    Next
+                  </Link>
+                )}
+              </div>
+            </nav>
+          )}
+        </section>
+      </div>
+    </>
   )
 }

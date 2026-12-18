@@ -62,7 +62,7 @@ export default function FaqAccordion() {
             </span>
             <ChevronDown
               size={18}
-              className="shrink-0 text-[#177353] transition-transform duration-300"
+              className="shrink-0 text-brand transition-transform duration-300"
               style={{
                 transform: open === i ? 'rotate(180deg)' : 'rotate(0deg)',
               }}

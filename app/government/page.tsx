@@ -3,8 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Image from 'next/image'
-import { Eye, EyeOff, Shield } from 'lucide-react'
+import { Building2, Eye, EyeOff } from 'lucide-react'
 
 export default function GovernmentLoginPage() {
   const router = useRouter()
@@ -39,103 +38,108 @@ export default function GovernmentLoginPage() {
   }
 
   return (
-    <div className="min-h-[80vh] bg-[#F7F8F2] flex flex-col justify-center px-4 py-12">
-      <div className="max-w-md w-full mx-auto">
-        <div className="text-center mb-8">
-          <Image
-            src="/logo.svg"
-            alt="Grassruts"
-            width={200}
-            height={40}
-            priority
-          />
-          <div className="flex items-center justify-center gap-2 mt-3">
-            <Shield size={16} className="text-[#177353]" />
-            <span className="text-sm font-semibold text-[#177353]">
-              Government Portal
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">
-            Official Sign In
-          </h1>
-          <p className="text-gray-500 text-sm mb-6">
-            Access is restricted to verified government officials.
+    <div className="flex-1 py-12">
+      <div className="site-container auth-grid">
+        <div className="auth-card">
+          <p className="eyebrow">
+            <Building2 size={14} aria-hidden="true" /> Agency portal
+          </p>
+          <h1 className="mt-3 mb-2">Official sign in</h1>
+          <p className="mb-7 text-ink-2">
+            For verified staff of public agencies and local governments.
           </p>
 
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form onSubmit={onSubmit} className="space-y-5">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Official Email
+              <label htmlFor="gov-email" className="field-label mb-1.5 block">
+                Official email address
               </label>
               <input
+                id="gov-email"
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@gov.ng"
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353]"
+                placeholder="name@agency.gov.ng"
+                className="input"
               />
             </div>
             <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-gray-700 mb-1"
-              >
+              <label htmlFor="password" className="field-label mb-1.5 block">
                 Password
               </label>
               <div className="relative">
                 <input
+                  id="password"
                   type={showPassword ? 'text' : 'password'}
                   required
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-4 py-3 pr-11 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353]"
+                  className="input pr-11"
                 />
                 <button
                   type="button"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                  className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-[4px] text-ink-3 hover:text-ink"
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
             {error && (
-              <div
-                role="alert"
-                className="bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl p-3"
-              >
+              <div role="alert" className="alert-error">
                 {error}
               </div>
             )}
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors disabled:opacity-60"
+              className="button button-primary button-block"
             >
-              {loading ? 'Signing in...' : 'Sign In'}
+              {loading ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
 
-          <p className="text-xs text-gray-500 text-center mt-6">
-            Not a government official?{' '}
-            <Link href="/" className="text-[#177353] hover:underline">
-              Go to citizen portal
+          <p className="mt-6 border-t border-line pt-5 text-center text-[15px] text-ink-2">
+            Not agency staff?{' '}
+            <Link href="/login" className="prose-link font-semibold">
+              Resident sign in
             </Link>
           </p>
         </div>
 
-        <p className="text-center text-xs text-gray-500 mt-4">
-          Need access? Contact{' '}
-          <a href="mailto:gov@grassrut.com" className="text-[#177353]">
-            gov@grassrut.com
-          </a>
-        </p>
+        <aside className="auth-aside pt-2" aria-labelledby="agency-why">
+          <h2 id="agency-why" className="text-[18px]">
+            What the portal gives your team
+          </h2>
+          <ul className="mt-5 space-y-4 text-[14.5px] leading-relaxed text-ink-2">
+            <li className="flex gap-3">
+              <span className="mono text-ink-3">01</span>
+              A queue of high-priority issues in your LGA or state, ranked by
+              resident support.
+            </li>
+            <li className="flex gap-3">
+              <span className="mono text-ink-3">02</span>
+              Official updates that appear on each issue’s public timeline and
+              notify the residents who reported it.
+            </li>
+            <li className="flex gap-3">
+              <span className="mono text-ink-3">03</span>
+              Resolutions confirmed by the community, so finished work is
+              recognised.
+            </li>
+          </ul>
+          <div className="callout callout-neutral mt-7 text-[14.5px]">
+            Need access for your agency? Email{' '}
+            <a href="mailto:gov@grassrut.com" className="prose-link font-semibold">
+              gov@grassrut.com
+            </a>{' '}
+            from your official address.
+          </div>
+        </aside>
       </div>
     </div>
   )

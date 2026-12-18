@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { CheckCircle } from 'lucide-react'
+import { CheckCircle2, Eye, Plus } from 'lucide-react'
 
 interface Props {
   signedIn?: boolean
@@ -27,33 +27,40 @@ export default function AddReportButton({
 
   if (!signedIn)
     return (
-      <Link href="/login" className="button button-primary w-full">
-        Sign in to add your report
-      </Link>
+      <div>
+        <Link href="/login" className="button button-primary button-block">
+          Sign in to back this issue
+        </Link>
+        <p className="mt-2 text-center text-[13px] text-ink-3">
+          Only residents of this LGA can add support.
+        </p>
+      </div>
     )
   if (isDisaspora) {
     return (
-      <div className="text-center py-3 px-4 bg-amber-50 border border-amber-100 rounded-xl text-sm text-amber-700">
-        👁️ Diaspora users can watch and share issues but cannot add reports.
-      </div>
+      <p className="callout callout-info flex gap-2 text-[14px]">
+        <Eye size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+        Diaspora accounts can watch and share issues, but only residents can
+        add reports.
+      </p>
     )
   }
 
   if (isResolved) {
     return (
-      <div className="text-center py-3 text-sm text-gray-500">
-        This issue is in the resolution process. See its status and timeline for
-        verification.
-      </div>
+      <p className="callout callout-neutral text-[14px]">
+        This issue is in the resolution process, so new reports are closed. See
+        the timeline for verification.
+      </p>
     )
   }
 
   if (done) {
     return (
-      <div className="flex items-center justify-center gap-2 bg-green-50 text-green-700 py-3 rounded-xl text-sm font-semibold">
-        <CheckCircle size={16} />
-        You&apos;ve reported this issue
-      </div>
+      <p className="alert-success flex items-center gap-2 font-semibold">
+        <CheckCircle2 size={17} aria-hidden="true" />
+        You’ve backed this issue
+      </p>
     )
   }
 
@@ -85,14 +92,18 @@ export default function AddReportButton({
       <button
         onClick={handleReport}
         disabled={loading}
-        className="w-full bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+        className="button button-primary button-block"
       >
-        {loading
-          ? 'Adding your report...'
-          : 'I have this problem too — Add My Report'}
+        {!loading && <Plus size={17} aria-hidden="true" />}
+        {loading ? 'Adding your report…' : 'I have this problem too'}
       </button>
+      <p className="mt-2 text-center text-[13px] text-ink-3">
+        Adds your support. Your name is not shown.
+      </p>
       {error && (
-        <p className="text-red-500 text-xs text-center mt-2">{error}</p>
+        <p role="alert" className="alert-error mt-3">
+          {error}
+        </p>
       )}
     </div>
   )

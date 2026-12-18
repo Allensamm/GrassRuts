@@ -1,8 +1,13 @@
-import { isWithinJurisdiction } from '@/lib/jurisdiction'
 import { createClient } from '@/lib/supabase/server'
 import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
-import { Shield, ArrowLeft, Users, MapPin } from 'lucide-react'
+import { MapPin } from 'lucide-react'
+import AgencyBar from '@/components/layout/AgencyBar'
+import { StatusBadge } from '@/components/ui/Badge'
+import CategoryIcon from '@/components/ui/CategoryIcon'
+import SupportMeter from '@/components/ui/SupportMeter'
+import { canAccessIssue, getGovernmentContext } from '@/lib/government'
+import { formatDate, issueRef } from '@/lib/utils'
 import GovResponseForm from './GovResponseForm'
 
 export default async function GovernmentIssuePage({
@@ -11,6 +16,7 @@ export default async function GovernmentIssuePage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
   const supabase = await createClient()
 
   const {
@@ -18,157 +24,187 @@ export default async function GovernmentIssuePage({
   } = await supabase.auth.getUser()
   if (!user) redirect('/government')
 
-  const { data: govUser } = await supabase
-    .from('government_users')
-    .select('id, full_name, department, lga_id, state_id, is_active')
-    .eq('auth_user_id', user.id)
-    .single()
-
-  if (!govUser?.is_active) redirect('/government')
+  const context = await getGovernmentContext(supabase, user.id)
+  if (!context) redirect('/government')
+  const { govUser, agency } = context
 
   const { data: issue } = await supabase
     .from('issues')
     .select(
       `
-      id, title, description, status, report_count, threshold, created_at, address, community, lga_id,
-      categories(name, icon),
-      lgas(name, states(name)),
-      issue_updates(id, update_type, message, created_at, government_users(full_name, department))
+      *,
+      categories(slug, name, icon),
+      lgas(name, state_id, states(name)),
+      issue_updates(id, update_type, message, created_at, actor_name, government_users(full_name, department))
     `,
     )
     .eq('id', id)
-    .single()
+    .maybeSingle()
 
   if (!issue) notFound()
-  const { data: jurisdiction } = await supabase
-    .from('lgas')
-    .select('state_id')
-    .eq('id', issue.lga_id)
-    .maybeSingle()
+  const lgaRow = issue.lgas as unknown as {
+    name: string
+    state_id: number
+    states: { name: string } | null
+  } | null
   if (
-    !isWithinJurisdiction(govUser, {
+    !canAccessIssue(context, {
       lga_id: issue.lga_id,
-      state_id: jurisdiction?.state_id ?? null,
+      category_id: issue.category_id,
+      assigned_agency_id: issue.assigned_agency_id ?? null,
+      state_id: lgaRow?.state_id ?? null,
     })
   )
     notFound()
 
+  const cat = issue.categories as unknown as {
+    slug?: string
+    name: string
+    icon?: string
+  } | null
+  const lgaName = [lgaRow?.name, lgaRow?.states?.name]
+    .filter(Boolean)
+    .join(', ')
+  const updates = (
+    Array.isArray(issue.issue_updates) ? issue.issue_updates : []
+  ) as unknown as {
+    id: string
+    update_type: string
+    message: string
+    created_at: string
+    actor_name: string | null
+    government_users: { full_name: string; department: string } | null
+  }[]
+
   return (
-    <div className="min-h-screen bg-[#F7F8F2]">
-      <header className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="max-w-4xl mx-auto flex items-center gap-3">
-          <Shield size={18} className="text-[#177353]" />
-          <h1 className="font-bold text-gray-900">
-            Grassruts Government Portal
-          </h1>
+    <div className="flex-1 bg-canvas">
+      <AgencyBar
+        name={govUser.full_name}
+        department={agency?.name ?? govUser.department}
+      />
+      <main className="site-container py-8">
+        <nav aria-label="Breadcrumb" className="breadcrumb">
+          <Link href="/government/dashboard">Agency dashboard</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="mono">
+            {issueRef(issue.id)}
+          </span>
+        </nav>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <StatusBadge status={issue.status} />
+          <span className="flex items-center gap-1.5 text-[14px] text-ink-2">
+            <CategoryIcon category={cat} size={15} />
+            {cat?.name ?? 'Other'}
+          </span>
         </div>
-      </header>
-
-      <main className="max-w-4xl mx-auto px-6 py-8">
-        <Link
-          href="/government/dashboard"
-          className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-700 mb-6"
-        >
-          <ArrowLeft size={16} /> Back to dashboard
-        </Link>
-
-        {/* Issue Details */}
-        <div className="bg-white rounded-2xl border border-gray-100 p-6 mb-6">
-          <div className="flex items-start gap-4">
-            <span className="text-4xl">
-              {(issue.categories as unknown as { icon: string })?.icon}
+        <h1 className="mt-3 max-w-4xl text-[clamp(24px,2.8vw,32px)]">
+          {issue.title}
+        </h1>
+        <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14.5px] text-ink-2">
+          {(issue.community || lgaName) && (
+            <span className="flex items-center gap-1.5">
+              <MapPin size={15} className="text-ink-3" aria-hidden="true" />
+              {[issue.community, lgaName].filter(Boolean).join(', ')}
             </span>
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-semibold text-gray-500 uppercase">
-                  {(issue.categories as unknown as { name: string })?.name}
-                </span>
-                <span
-                  className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                    issue.status === 'high_priority'
-                      ? 'bg-red-100 text-red-700'
-                      : issue.status === 'in_review'
-                        ? 'bg-blue-100 text-blue-700'
-                        : issue.status === 'resolved'
-                          ? 'bg-green-100 text-green-700'
-                          : 'bg-gray-100 text-gray-600'
-                  }`}
-                >
-                  {issue.status.replace('_', ' ').toUpperCase()}
-                </span>
-              </div>
-              <h1 className="text-xl font-bold text-gray-900 mb-2">
-                {issue.title}
-              </h1>
-              <p className="text-gray-600 text-sm leading-relaxed">
-                {issue.description}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-6 mt-4 pt-4 border-t border-gray-50">
-            <div className="flex items-center gap-2 text-sm text-gray-500">
-              <Users size={14} />
-              <span>
-                <strong className="text-gray-900">{issue.report_count}</strong>{' '}
-                / {issue.threshold} reports
-              </span>
-            </div>
-            {issue.community && (
-              <div className="flex items-center gap-2 text-sm text-gray-500">
-                <MapPin size={14} />
-                <span>
-                  {issue.community},{' '}
-                  {(issue.lgas as unknown as { name: string })?.name}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Previous Updates */}
-        {Array.isArray(issue.issue_updates) &&
-          issue.issue_updates.length > 0 && (
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 mb-6">
-              <h2 className="font-semibold text-gray-900 mb-4">
-                Response History
-              </h2>
-              <div className="space-y-4">
-                {(
-                  issue.issue_updates as unknown as {
-                    id: string
-                    update_type: string
-                    message: string
-                    created_at: string
-                    government_users: { full_name: string; department: string }
-                  }[]
-                ).map((update) => (
-                  <div key={update.id} className="flex gap-3">
-                    <div className="w-2 h-2 rounded-full bg-[#177353] mt-2 shrink-0" />
-                    <div>
-                      <p className="text-sm font-medium text-gray-900 capitalize">
-                        {update.update_type.replace('_', ' ')}
-                      </p>
-                      <p className="text-sm text-gray-600 mt-0.5">
-                        {update.message}
-                      </p>
-                      <p className="text-xs text-gray-500 mt-1">
-                        {update.government_users?.full_name} ·{' '}
-                        {new Date(update.created_at).toLocaleDateString()}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
           )}
+          <span>Reported {formatDate(issue.created_at)}</span>
+        </p>
 
-        {/* Response Form */}
-        <GovResponseForm
-          issueId={id}
-          govUserId={govUser.id}
-          currentStatus={issue.status}
-        />
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-6">
+            <section className="panel" aria-labelledby="desc-heading">
+              <div className="panel-header">
+                <h2 id="desc-heading">What residents reported</h2>
+              </div>
+              <div className="panel-body">
+                <p className="whitespace-pre-wrap leading-relaxed text-ink">
+                  {issue.description}
+                </p>
+                {issue.address && (
+                  <p className="mt-4 border-t border-line pt-4 text-[14px] text-ink-2">
+                    <span className="font-semibold text-ink">
+                      Address or landmark:
+                    </span>{' '}
+                    {issue.address}
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <GovResponseForm
+              issueId={id}
+              govUserId={govUser.id}
+              currentStatus={issue.status}
+            />
+          </div>
+
+          <aside className="space-y-4">
+            <section className="panel" aria-labelledby="support-heading">
+              <div className="panel-body">
+                <h2 id="support-heading" className="eyebrow">
+                  Community support
+                </h2>
+                <p className="mt-2 flex items-baseline gap-2">
+                  <span className="text-[30px] font-semibold leading-none tabular">
+                    {issue.report_count}
+                  </span>
+                  <span className="text-ink-2">
+                    of {issue.threshold} residents
+                  </span>
+                </p>
+                <SupportMeter
+                  count={issue.report_count}
+                  threshold={issue.threshold}
+                  size="lg"
+                  showCount={false}
+                  className="mt-3"
+                />
+              </div>
+            </section>
+            <section className="panel" aria-labelledby="history-heading">
+              <div className="panel-header">
+                <h2 id="history-heading">Response history</h2>
+              </div>
+              {updates.length === 0 ? (
+                <p className="panel-body text-[14px] text-ink-2">
+                  No official responses yet.
+                </p>
+              ) : (
+                <ol className="panel-body space-y-4">
+                  {updates.map((update) => (
+                    <li key={update.id} className="flex gap-3">
+                      <span
+                        className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--st-review-dot)]"
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <p className="text-[14.5px] font-semibold capitalize text-ink">
+                          {update.update_type.replace('_', ' ')}
+                        </p>
+                        <p className="mt-0.5 text-[14px] text-ink-2">
+                          {update.message}
+                        </p>
+                        <p className="mono mt-1 text-[12px] text-ink-3">
+                          {update.actor_name ??
+                            update.government_users?.full_name ??
+                            'Public authority'}{' '}
+                          ·{' '}
+                          {formatDate(update.created_at)}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+            <Link
+              href={`/issues/${issue.id}`}
+              className="text-link text-sm"
+            >
+              View public page
+            </Link>
+          </aside>
+        </div>
       </main>
     </div>
   )

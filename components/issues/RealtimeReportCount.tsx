@@ -1,15 +1,16 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Users } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { cn, getThresholdProgress } from '@/lib/utils'
+import SupportMeter from '@/components/ui/SupportMeter'
 
 interface Props {
   issueId: string
   initialCount: number
   threshold: number
   initialStatus: string
+  children?: ReactNode
 }
 
 export default function RealtimeReportCount({
@@ -17,6 +18,7 @@ export default function RealtimeReportCount({
   initialCount,
   threshold,
   initialStatus,
+  children,
 }: Props) {
   const [count, setCount] = useState(initialCount)
   const [status, setStatus] = useState(initialStatus)
@@ -48,47 +50,44 @@ export default function RealtimeReportCount({
     }
   }, [issueId])
 
-  const progress = getThresholdProgress(count, threshold)
   const remaining = Math.max(threshold - count, 0)
 
   return (
-    <div className="bg-white border border-gray-100 rounded-2xl p-4 mb-4">
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-700">
-          <Users size={16} />
-          {count} of {threshold} reports
-        </div>
-        <span className="text-xs text-gray-500">
-          {remaining > 0
-            ? `${remaining} more to reach high priority`
-            : '🔥 Threshold reached!'}
-        </span>
-      </div>
-      <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
-        <div
-          className={cn(
-            'h-full rounded-full transition-all duration-500',
-            progress >= 100
-              ? 'bg-red-500'
-              : progress >= 70
-                ? 'bg-orange-400'
-                : 'bg-[#177353]',
-          )}
-          style={{ width: `${Math.min(progress, 100)}%` }}
+    <section className="panel" aria-labelledby="support-heading">
+      <div className="panel-body">
+        <h2 id="support-heading" className="eyebrow">
+          Community support
+        </h2>
+        <p className="mt-2 flex items-baseline gap-2" aria-live="polite">
+          <span className="text-[34px] font-semibold leading-none tabular text-ink">
+            {count}
+          </span>
+          <span className="text-[15px] text-ink-2">
+            of {threshold} residents
+          </span>
+        </p>
+        <SupportMeter
+          count={count}
+          threshold={threshold}
+          size="lg"
+          showCount={false}
+          className="mt-4"
         />
+        <p className="mt-3 text-[14px] leading-relaxed text-ink-2">
+          {status === 'high_priority'
+            ? 'The threshold has been reached. This issue is flagged high priority and visible to the responsible agency.'
+            : remaining > 0 && status === 'pending'
+              ? `${remaining} more resident report${remaining === 1 ? '' : 's'} needed to flag this issue high priority.`
+              : status === 'in_review'
+                ? 'An agency is reviewing this issue. Watch the timeline for updates.'
+                : status === 'resolved'
+                  ? 'The agency says this is fixed. Reporters are now confirming.'
+                  : status === 'verified'
+                    ? 'Residents have confirmed this issue is fixed.'
+                    : 'Support from residents in the same LGA builds visibility.'}
+        </p>
+        {children && <div className="mt-5">{children}</div>}
       </div>
-      {status === 'high_priority' && (
-        <p className="text-xs text-red-600 font-medium mt-2">
-          🚨 The community reporting threshold has been reached. Follow the
-          timeline for official updates.
-        </p>
-      )}
-      {status === 'pending' && (
-        <p className="text-xs text-gray-500 mt-2">
-          At {threshold} reports from the same area, this issue is highlighted
-          as high priority.
-        </p>
-      )}
-    </div>
+    </section>
   )
 }

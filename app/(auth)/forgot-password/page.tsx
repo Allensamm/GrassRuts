@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import { MailCheck } from 'lucide-react'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -36,27 +36,20 @@ export default function ForgotPasswordPage() {
   if (sent) {
     return (
       <div className="auth-form">
-        <div className="max-w-md w-full mx-auto">
-          <div className="text-center mb-8">
-            <Image
-              src="/logo.svg"
-              alt="Grassruts"
-              width={200}
-              height={40}
-              priority
-            />
-          </div>
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center">
-            <div className="text-5xl mb-4">📬</div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">
+        <div>
+          <div className="auth-card text-center">
+            <span className="icon-tile mx-auto mb-5 h-12 w-12">
+              <MailCheck size={24} strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <h1 className="mb-2">
               Check your email
             </h1>
-            <p className="text-gray-500 text-sm mb-4">
+            <p className="mb-4 text-ink-2">
               We sent a password reset link to
               <br />
-              <span className="font-semibold text-gray-800">{email}</span>
+              <span className="font-semibold text-ink">{email}</span>
             </p>
-            <p className="text-gray-500 text-xs">
+            <p className="text-sm text-ink-3">
               Didn&apos;t get it? Check your spam folder.
             </p>
           </div>
@@ -67,28 +60,19 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="auth-form">
-      <div className="max-w-md w-full mx-auto">
-        <div className="text-center mb-8">
-          <Image
-            src="/logo.svg"
-            alt="Grassruts"
-            width={200}
-            height={40}
-            priority
-          />
-        </div>
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">
-            Forgot password?
+      <div>
+        <div className="auth-card">
+          <h1 className="mb-2">
+            Reset your password
           </h1>
-          <p className="text-gray-500 text-sm mb-6">
+          <p className="mb-7 text-ink-2">
             Enter your email and we&apos;ll send you a reset link.
           </p>
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form onSubmit={onSubmit} className="space-y-5">
             <div>
               <label
                 htmlFor="email"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="field-label mb-1.5 block"
               >
                 Email
               </label>
@@ -98,13 +82,13 @@ export default function ForgotPasswordPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent"
+                className="input"
               />
             </div>
             {error && (
               <div
                 role="alert"
-                className="bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl p-3"
+                className="alert-error"
               >
                 {error}
               </div>
@@ -112,15 +96,15 @@ export default function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors disabled:opacity-60"
+              className="button button-primary button-block"
             >
-              {loading ? 'Sending...' : 'Send Reset Link'}
+              {loading ? 'Sending…' : 'Send reset link'}
             </button>
           </form>
-          <p className="text-center text-sm text-gray-500 mt-5">
+          <p className="mt-6 border-t border-line pt-5 text-center text-[15px] text-ink-2">
             <Link
               href="/login"
-              className="text-[#177353] font-semibold hover:underline"
+              className="prose-link font-semibold"
             >
               Back to sign in
             </Link>

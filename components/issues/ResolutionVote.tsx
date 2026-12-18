@@ -55,66 +55,73 @@ export default function ResolutionVote({
   }
 
   return (
-    <div className="bg-amber-50 border border-amber-100 rounded-2xl p-4 mb-4">
-      <h2 className="text-sm font-bold text-amber-900 mb-0.5">Community Verification Required</h2>
-      <p className="text-xs text-amber-700 mb-4">
-        Government has marked this issue as resolved. As a reporter, please confirm whether it&apos;s actually fixed.
-        Resolution is confirmed when {needed} of {totalReporters} reporters agree.
-      </p>
-
-      {/* Vote tally */}
-      <div className="flex gap-2 mb-4">
-        <div className="flex-1 bg-white rounded-xl p-3 text-center border border-amber-100">
-          <p className="text-lg font-bold text-green-600">{confirmed}</p>
-          <p className="text-xs text-gray-500">Confirmed fixed</p>
-        </div>
-        <div className="flex-1 bg-white rounded-xl p-3 text-center border border-amber-100">
-          <p className="text-lg font-bold text-red-500">{denied}</p>
-          <p className="text-xs text-gray-500">Still broken</p>
-        </div>
-        <div className="flex-1 bg-white rounded-xl p-3 text-center border border-amber-100">
-          <p className="text-lg font-bold text-gray-700">{needed}</p>
-          <p className="text-xs text-gray-500">Needed</p>
-        </div>
+    <section
+      className="panel overflow-hidden border-[var(--st-resolved-line)]"
+      aria-labelledby="verify-heading"
+    >
+      <div className="border-b border-[var(--st-resolved-line)] bg-[var(--st-resolved-bg)] px-5 py-4">
+        <h2 id="verify-heading" className="text-[17px]">
+          Is this actually fixed?
+        </h2>
+        <p className="mt-1 text-[14.5px] leading-relaxed text-ink-2">
+          The responsible agency has marked this issue resolved. As one of its
+          reporters, your answer decides whether it is verified. It needs{' '}
+          <strong className="text-ink">{needed}</strong> of {totalReporters}{' '}
+          reporters to agree.
+        </p>
       </div>
-
-      {/* Progress */}
-      <div className="h-2 bg-gray-100 rounded-full overflow-hidden mb-4">
-        <div
-          className="h-full bg-green-500 rounded-full transition-all"
-          style={{ width: `${Math.min(confirmPercent, 100)}%` }}
-        />
+      <div className="panel-body">
+        <dl className="grid grid-cols-3 divide-x divide-line rounded-[4px] border border-line text-center">
+          {[
+            { label: 'Confirmed fixed', value: confirmed, color: 'var(--st-verified-fg)' },
+            { label: 'Still a problem', value: denied, color: 'var(--st-high-fg)' },
+            { label: 'Needed to verify', value: needed, color: 'var(--ink)' },
+          ].map((s) => (
+            <div key={s.label} className="px-2 py-3">
+              <dd
+                className="text-[22px] font-semibold tabular"
+                style={{ color: s.color }}
+              >
+                {s.value}
+              </dd>
+              <dt className="mt-0.5 text-[12.5px] text-ink-3">{s.label}</dt>
+            </div>
+          ))}
+        </dl>
+        <div className="meter mt-4" aria-hidden="true">
+          <span
+            style={{
+              width: `${Math.min(confirmPercent, 100)}%`,
+              background: 'var(--st-verified-dot)',
+            }}
+          />
+        </div>
+        <div className="mt-5 grid gap-2 sm:grid-cols-2">
+          <button
+            onClick={() => castVote(true)}
+            disabled={loading}
+            aria-pressed={vote === true}
+            className={`button ${vote === true ? 'button-primary' : 'button-secondary'}`}
+          >
+            <ThumbsUp size={16} aria-hidden="true" />
+            Yes, it’s fixed
+          </button>
+          <button
+            onClick={() => castVote(false)}
+            disabled={loading}
+            aria-pressed={vote === false}
+            className={`button ${vote === false ? 'bg-[var(--error)] text-white' : 'button-secondary'}`}
+          >
+            <ThumbsDown size={16} aria-hidden="true" />
+            No, still a problem
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="alert-error mt-3">
+            {error}
+          </p>
+        )}
       </div>
-
-      {/* Buttons */}
-      <div className="flex gap-2">
-        <button
-          onClick={() => castVote(true)}
-          disabled={loading}
-          className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-colors ${
-            vote === true
-              ? 'bg-green-600 text-white'
-              : 'bg-white border border-gray-200 text-gray-700 hover:bg-green-50 hover:border-green-200'
-          } disabled:opacity-60`}
-        >
-          <ThumbsUp size={16} />
-          Yes, it&apos;s fixed
-        </button>
-        <button
-          onClick={() => castVote(false)}
-          disabled={loading}
-          className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-colors ${
-            vote === false
-              ? 'bg-red-500 text-white'
-              : 'bg-white border border-gray-200 text-gray-700 hover:bg-red-50 hover:border-red-200'
-          } disabled:opacity-60`}
-        >
-          <ThumbsDown size={16} />
-          Still broken
-        </button>
-      </div>
-
-      {error && <p className="text-red-500 text-xs text-center mt-2">{error}</p>}
-    </div>
+    </section>
   )
 }

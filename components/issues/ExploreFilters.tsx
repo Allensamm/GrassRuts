@@ -1,33 +1,60 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { List, Map } from 'lucide-react'
-
-const CATEGORIES = [
-  { slug: 'infrastructure', label: 'Roads', icon: '🛣️' },
-  { slug: 'water', label: 'Water', icon: '💧' },
-  { slug: 'electricity', label: 'Power', icon: '⚡' },
-  { slug: 'public_health', label: 'Health', icon: '🏥' },
-  { slug: 'security', label: 'Security', icon: '🔒' },
-  { slug: 'education', label: 'Education', icon: '🏫' },
-  { slug: 'environment', label: 'Environment', icon: '🌍' },
-  { slug: 'other', label: 'Other', icon: '❓' },
-]
-
-const STATUSES = [
-  { value: 'high_priority', label: '🔥 High Priority' },
-  { value: 'pending', label: 'Reported' },
-  { value: 'in_review', label: 'In Review' },
-  { value: 'resolved', label: 'Awaiting verification' },
-  { value: 'verified', label: 'Community verified' },
-]
+import { CATEGORIES, STATUSES } from '@/lib/categories'
+import CategoryIcon from '@/components/ui/CategoryIcon'
+import { cn } from '@/lib/utils'
 
 interface Props {
   states: { id: number; name: string }[]
   activeCategory?: string
   activeStatus?: string
   activeState?: string
-  activeView: string
+  idPrefix?: string
+}
+
+const STATUS_DOT: Record<string, string> = {
+  pending: 'var(--st-pending-dot)',
+  high_priority: 'var(--st-high-dot)',
+  in_review: 'var(--st-review-dot)',
+  resolved: 'var(--st-resolved-dot)',
+  verified: 'var(--st-verified-dot)',
+}
+
+function FilterLink({
+  href,
+  active,
+  children,
+}: {
+  href: string
+  active: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      aria-current={active ? 'true' : undefined}
+      className={cn(
+        'flex min-h-9 items-center gap-2.5 rounded-[4px] px-2.5 py-1.5 text-[14.5px] transition-colors',
+        active
+          ? 'bg-brand-tint font-semibold text-brand-ink'
+          : 'text-ink-2 hover:bg-canvas hover:text-ink',
+      )}
+    >
+      <span
+        className={cn(
+          'grid h-4 w-4 shrink-0 place-items-center rounded-full border',
+          active ? 'border-brand' : 'border-line-strong bg-white',
+        )}
+        aria-hidden="true"
+      >
+        {active && <span className="h-2 w-2 rounded-full bg-brand" />}
+      </span>
+      {children}
+    </Link>
+  )
 }
 
 export default function ExploreFilters({
@@ -35,101 +62,100 @@ export default function ExploreFilters({
   activeCategory,
   activeStatus,
   activeState,
-  activeView,
+  idPrefix = 'filters',
 }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  const update = (key: string, value: string | undefined) => {
+  const href = (key: string, value?: string) => {
     const params = new URLSearchParams(searchParams.toString())
     if (value) params.set(key, value)
     else params.delete(key)
     params.delete('page')
-    router.push(`/explore?${params.toString()}`)
+    const qs = params.toString()
+    return `/explore${qs ? `?${qs}` : ''}`
   }
 
-  return (
-    <div className="space-y-3">
-      {/* View toggle + category scroll */}
-      <div className="flex items-center gap-2">
-        {/* Map/List toggle */}
-        <div className="flex bg-gray-100 rounded-xl p-1 shrink-0">
-          <button
-            onClick={() => update('view', undefined)}
-            className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              activeView !== 'map'
-                ? 'bg-white shadow-sm text-gray-900'
-                : 'text-gray-500'
-            }`}
-          >
-            <List size={14} /> List
-          </button>
-          <button
-            onClick={() => update('view', 'map')}
-            className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              activeView === 'map'
-                ? 'bg-white shadow-sm text-gray-900'
-                : 'text-gray-500'
-            }`}
-          >
-            <Map size={14} /> Map
-          </button>
-        </div>
+  const hasFilters = !!(activeCategory || activeStatus || activeState)
 
-        {/* Category scroll */}
-        <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-hide flex-1">
-          <button
-            onClick={() => update('category', undefined)}
-            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              !activeCategory
-                ? 'bg-[#177353] text-white'
-                : 'bg-white border border-gray-200 text-gray-600 hover:border-[#177353]'
-            }`}
+  return (
+    <div className="space-y-7">
+      <div className="flex items-center justify-between">
+        <h2 className="text-[15px]">Filter reports</h2>
+        {hasFilters && (
+          <Link
+            href={(() => {
+              const q = searchParams.get('q')
+              const view = searchParams.get('view')
+              const p = new URLSearchParams()
+              if (q) p.set('q', q)
+              if (view) p.set('view', view)
+              const qs = p.toString()
+              return `/explore${qs ? `?${qs}` : ''}`
+            })()}
+            className="prose-link text-sm"
+            scroll={false}
           >
-            All
-          </button>
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat.slug}
-              onClick={() =>
-                update(
-                  'category',
-                  activeCategory === cat.slug ? undefined : cat.slug,
-                )
-              }
-              className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                activeCategory === cat.slug
-                  ? 'bg-[#177353] text-white'
-                  : 'bg-white border border-gray-200 text-gray-600 hover:border-[#177353]'
-              }`}
-            >
-              {cat.icon} {cat.label}
-            </button>
-          ))}
-        </div>
+            Clear all
+          </Link>
+        )}
       </div>
 
-      {/* Status + State row */}
-      <div className="flex gap-2">
-        <select
-          aria-label="Filter by status"
-          value={activeStatus ?? ''}
-          onChange={(e) => update('status', e.target.value || undefined)}
-          className="flex-1 px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#177353]"
-        >
-          <option value="">All statuses</option>
+      <fieldset>
+        <legend className="eyebrow mb-2">Status</legend>
+        <div className="space-y-0.5">
+          <FilterLink href={href('status')} active={!activeStatus}>
+            All statuses
+          </FilterLink>
           {STATUSES.map((s) => (
-            <option key={s.value} value={s.value}>
+            <FilterLink
+              key={s.value}
+              href={href('status', s.value)}
+              active={activeStatus === s.value}
+            >
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                aria-hidden="true"
+                style={{ background: STATUS_DOT[s.value] }}
+              />
               {s.label}
-            </option>
+            </FilterLink>
           ))}
-        </select>
+        </div>
+      </fieldset>
 
+      <fieldset>
+        <legend className="eyebrow mb-2">Category</legend>
+        <div className="space-y-0.5">
+          <FilterLink href={href('category')} active={!activeCategory}>
+            All categories
+          </FilterLink>
+          {CATEGORIES.map((c) => (
+            <FilterLink
+              key={c.slug}
+              href={href('category', c.slug)}
+              active={activeCategory === c.slug}
+            >
+              <CategoryIcon slug={c.slug} size={15} className="text-ink-3" />
+              {c.name}
+            </FilterLink>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="field">
+        <label htmlFor={`${idPrefix}-state`} className="eyebrow">
+          State
+        </label>
         <select
-          aria-label="Filter by state"
+          id={`${idPrefix}-state`}
           value={activeState ?? ''}
-          onChange={(e) => update('state', e.target.value || undefined)}
-          className="flex-1 px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#177353]"
+          onChange={(e) =>
+            router.push(href('state', e.target.value || undefined), {
+              scroll: false,
+            })
+          }
+          className="select"
         >
           <option value="">All states</option>
           {states.map((s) => (

@@ -4,11 +4,11 @@ import type { IssueMapItem } from './IssueMap'
 const IssueMap = dynamic(() => import('./IssueMap'), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-[calc(100vh-180px)] rounded-2xl bg-gray-100 flex items-center justify-center">
-      <div className="text-center text-gray-500">
-        <p className="text-3xl mb-2">🗺️</p>
-        <p className="text-sm">Loading map...</p>
-      </div>
+    <div
+      className="panel shimmer flex h-[min(640px,calc(100vh-220px))] min-h-[380px] w-full items-center justify-center"
+      aria-busy="true"
+    >
+      <p className="text-sm text-ink-2">Loading map…</p>
     </div>
   ),
 })

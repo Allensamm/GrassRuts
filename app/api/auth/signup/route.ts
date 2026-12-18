@@ -5,7 +5,12 @@ import { isDisposableEmail } from '@/lib/disposable-emails'
 import { z } from 'zod'
 
 const schema = z.object({
-  email: z.string().email('Enter a valid email address'),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254)
+    .email('Enter a valid email address'),
   password: z
     .string()
     .min(8, 'Password must be at least 8 characters')
@@ -73,22 +78,50 @@ export async function POST(request: NextRequest) {
     })
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 })
+      // Give duplicate accounts the same response as a pending confirmation.
+      if (
+        error.code === 'user_already_exists' ||
+        error.code === 'email_exists'
+      ) {
+        return NextResponse.json({
+          success: true,
+          needsEmailConfirmation: true,
+        })
+      }
+      return NextResponse.json(
+        {
+          error:
+            'Could not create your account. Try again later, or sign in if you already have an account.',
+        },
+        { status: error.status === 429 ? 429 : 400 },
+      )
+    }
+
+    // Confirmation-required signups have no authenticated session. Do not query
+    // private profiles or return Supabase's real/obfuscated user payload here.
+    if (!data.session || !data.user) {
+      return NextResponse.json({ success: true, needsEmailConfirmation: true })
     }
 
     // Check if user already has a profile
     const { data: existingProfile } = await supabase
       .from('users')
       .select('id')
-      .eq('id', data.user!.id)
-      .single()
+      .eq('id', data.user.id)
+      .maybeSingle()
 
     return NextResponse.json({
       success: true,
+      needsEmailConfirmation: false,
       needsProfile: !existingProfile,
-      user: data.user,
     })
   } catch (error) {
+    if (error instanceof SyntaxError) {
+      return NextResponse.json(
+        { error: 'Invalid request body' },
+        { status: 400 },
+      )
+    }
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { error: error.issues[0].message },

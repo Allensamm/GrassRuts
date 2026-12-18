@@ -1,9 +1,8 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import Image from 'next/image'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -16,11 +15,17 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const displayedError =
+    error ||
+    (searchParams.get('error') === 'confirmation_failed'
+      ? 'This email link is invalid or has expired. Try signing in if your email is already confirmed, or sign up again to request a fresh confirmation link. For password recovery, request a new reset link.'
+      : '')
 
   const {
     register,
@@ -65,31 +70,19 @@ export default function LoginPage() {
 
   return (
     <div className="auth-form">
-      <div className="max-w-md w-full mx-auto">
-        <div className="text-center mb-8">
-          <div className="inline-flex flex-col items-center gap-1">
-            <Image
-              src="/logo.svg"
-              alt="Grassruts"
-              width={200}
-              height={40}
-              priority
-            />
-            <p className="text-sm text-gray-500">The Root of Change</p>
-          </div>
-        </div>
+      <div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">
-            Welcome back
+        <div className="auth-card">
+          <h1 className="mb-2">
+            Sign in
           </h1>
-          <p className="text-gray-500 text-sm mb-6">Sign in to your account</p>
+          <p className="mb-7 text-ink-2">Use the email and password for your Grassruts account.</p>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <div>
               <label
                 htmlFor="email"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="field-label mb-1.5 block"
               >
                 Email
               </label>
@@ -97,29 +90,29 @@ export default function LoginPage() {
                 type="email"
                 placeholder="you@example.com"
                 autoComplete="email"
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent"
+                className="input"
                 id="email"
                 aria-invalid={!!errors.email}
                 {...register('email')}
               />
               {errors.email && (
-                <p className="text-red-500 text-xs mt-1">
+                <p className="field-error mt-1.5">
                   {errors.email.message}
                 </p>
               )}
             </div>
 
             <div>
-              <div className="flex justify-between items-center mb-1">
+              <div className="mb-1.5 flex items-center justify-between">
                 <label
                   htmlFor="password"
-                  className="block text-sm font-medium text-gray-700"
+                  className="field-label block"
                 >
                   Password
                 </label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs text-[#177353] hover:underline"
+                  className="prose-link text-sm"
                 >
                   Forgot password?
                 </Link>
@@ -129,7 +122,7 @@ export default function LoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••"
                   autoComplete="current-password"
-                  className="w-full px-4 py-3 pr-11 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent"
+                  className="input pr-11"
                   id="password"
                   aria-invalid={!!errors.password}
                   {...register('password')}
@@ -138,57 +131,64 @@ export default function LoginPage() {
                   type="button"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600"
+                  className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-[4px] text-ink-3 hover:text-ink"
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
               {errors.password && (
-                <p className="text-red-500 text-xs mt-1">
+                <p className="field-error mt-1.5">
                   {errors.password.message}
                 </p>
               )}
             </div>
 
-            {error && (
+            {displayedError && (
               <div
                 role="alert"
-                className="bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl p-3"
+                className="alert-error"
               >
-                {error}
+                {displayedError}
               </div>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              className="button button-primary button-block"
             >
-              {loading ? 'Signing in...' : 'Sign In'}
+              {loading ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
 
-          <p className="text-center text-sm text-gray-500 mt-5">
+          <p className="mt-6 border-t border-line pt-5 text-center text-[15px] text-ink-2">
             Don&apos;t have an account?{' '}
             <Link
               href="/signup"
-              className="text-[#177353] font-semibold hover:underline"
+              className="prose-link font-semibold"
             >
               Create one
             </Link>
           </p>
         </div>
 
-        <p className="text-center text-xs text-gray-500 mt-6">
-          Government agency?{' '}
-          <a
-            href="mailto:api@grassruts.com"
-            className="text-[#177353] font-medium hover:underline"
-          >
-            Request API access →
-          </a>
+        <p className="mt-5 text-center text-sm text-ink-3">
+          Work for a public agency?{' '}
+          <Link href="/government" className="prose-link font-medium">
+            Use the agency portal
+          </Link>
         </p>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={<p className="text-center text-sm">Loading sign in…</p>}
+    >
+      <LoginForm />
+    </Suspense>
   )
 }

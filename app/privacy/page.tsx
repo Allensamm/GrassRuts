@@ -6,20 +6,25 @@ export const metadata = { title: 'Privacy Policy — Grassruts' }
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="flex flex-1 flex-col">
       <PublicHeader />
 
       <main id="main-content" className="prose-civic">
-        <h1 className="text-3xl font-extrabold text-gray-900 mb-2">
+        <nav aria-label="Breadcrumb" className="breadcrumb">
+          <Link href="/">Home</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Privacy policy</span>
+        </nav>
+        <h1 className="mt-4 mb-2">
           Privacy Policy
         </h1>
-        <p className="text-sm text-gray-500 mb-10">
+        <p className="mono mb-10 text-[13px] text-ink-3">
           Last updated: October 2026
         </p>
 
-        <div className="space-y-8 text-sm text-gray-600 leading-relaxed">
+        <div className="space-y-8">
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               1. What We Collect
             </h2>
             <p>
@@ -33,7 +38,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               2. How We Use Your Data
             </h2>
             <p>
@@ -46,7 +51,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               3. Who Sees Your Reports
             </h2>
             <p>
@@ -61,7 +66,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               4. Data Storage
             </h2>
             <p>
@@ -79,7 +84,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">
+            <h2>
               5. Your Rights
             </h2>
             <p>
@@ -92,7 +97,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">6. Cookies</h2>
+            <h2>6. Cookies</h2>
             <p>
               We use a single authentication cookie to keep you logged in. We do
               not use tracking cookies or third-party analytics cookies.
@@ -100,12 +105,12 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-3">7. Contact</h2>
+            <h2>7. Contact</h2>
             <p>
               For privacy-related questions, email{' '}
               <a
                 href="mailto:privacy@grassruts.com"
-                className="text-[#177353] hover:underline"
+                className="prose-link"
               >
                 privacy@grassruts.com
               </a>
@@ -114,12 +119,12 @@ export default function PrivacyPage() {
           </section>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-gray-200">
+        <div className="mt-12 border-t border-line pt-6">
           <Link
             href="/"
-            className="text-[#177353] text-sm font-semibold hover:underline"
+            className="text-link text-sm"
           >
-            ← Back to Grassruts
+            Back to Grassruts
           </Link>
         </div>
       </main>

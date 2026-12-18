@@ -1,24 +1,30 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Compass, PlusCircle, Bell, User } from 'lucide-react'
+import {
+  Bell,
+  LayoutDashboard,
+  ListChecks,
+  PlusSquare,
+  UserRound,
+} from 'lucide-react'
 export default function BottomNav() {
   const path = usePathname()
   return (
     <nav className="bottom-nav" aria-label="Mobile navigation">
       {[
-        { href: '/dashboard', label: 'Community', Icon: LayoutDashboard },
-        { href: '/explore', label: 'Explore', Icon: Compass },
-        { href: '/report', label: 'Report', Icon: PlusCircle },
+        { href: '/dashboard', label: 'Overview', Icon: LayoutDashboard },
+        { href: '/explore', label: 'Reports', Icon: ListChecks },
+        { href: '/report', label: 'Report', Icon: PlusSquare },
         { href: '/notifications', label: 'Updates', Icon: Bell },
-        { href: '/profile', label: 'Account', Icon: User },
+        { href: '/profile', label: 'Account', Icon: UserRound },
       ].map(({ href, label, Icon }) => (
         <Link
           key={href}
           href={href}
           aria-current={path === href ? 'page' : undefined}
         >
-          <Icon size={22} />
+          <Icon size={21} strokeWidth={1.75} aria-hidden="true" />
           {label}
         </Link>
       ))}

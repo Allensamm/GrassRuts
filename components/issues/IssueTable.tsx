@@ -1,8 +1,9 @@
 import Link from 'next/link'
-import { formatDistanceToNow } from 'date-fns'
-import { ChevronRight, TrendingUp } from 'lucide-react'
+import { ChevronRight, Inbox, MapPin } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/Badge'
-import { cn } from '@/lib/utils'
+import CategoryIcon from '@/components/ui/CategoryIcon'
+import SupportMeter from '@/components/ui/SupportMeter'
+import { formatDate, issueRef } from '@/lib/utils'
 
 interface Issue {
   id: string
@@ -11,113 +12,88 @@ interface Issue {
   report_count: number
   threshold: number
   community: string | null
-  address: string | null
+  address?: string | null
   created_at: string
-  category: { name: string; icon: string; slug: string } | null
-  lga: { name: string } | null
+  category?: { name: string; icon?: string; slug?: string } | null
+  lga?: { name: string; state?: { name: string } | null } | null
 }
 
 interface IssueTableProps {
   issues: Issue[]
   emptyMessage?: string
+  emptyHint?: string
+  showState?: boolean
 }
 
-function ProgressBar({
-  count,
-  threshold,
-}: {
-  count: number
-  threshold: number
-}) {
-  const pct = Math.min((count / threshold) * 100, 100)
-  const color =
-    pct >= 100 ? 'bg-red-500' : pct >= 60 ? 'bg-amber-500' : 'bg-[#177353]'
-  return (
-    <div className="flex items-center gap-2">
-      <div className="flex-1 h-1.5 rounded-full bg-[#E2E8F0] overflow-hidden min-w-[48px]">
-        <div
-          className={cn(
-            'h-full rounded-full transition-all duration-[150ms] linear',
-            color,
-          )}
-          style={{ width: `${pct}%` }}
-          role="presentation"
-        />
-      </div>
-      <span className="text-xs tabular text-[#475569] font-medium shrink-0 w-[3.5ch] text-right">
-        {count}
-      </span>
-    </div>
-  )
+function place(issue: Issue, showState: boolean) {
+  return [
+    issue.community,
+    issue.lga?.name,
+    showState ? issue.lga?.state?.name : null,
+  ]
+    .filter(Boolean)
+    .join(', ')
 }
 
 export default function IssueTable({
   issues,
   emptyMessage = 'No issues found',
+  emptyHint = 'Issues reported in this area will appear here.',
+  showState = false,
 }: IssueTableProps) {
   if (issues.length === 0) {
     return (
-      <div className="py-16 text-center">
-        <TrendingUp size={32} className="text-[#E2E8F0] mx-auto mb-3" />
-        <p className="text-sm font-medium text-[#475569]">{emptyMessage}</p>
-        <p className="text-xs text-[#637268] mt-1">
-          Issues reported in your area will appear here
-        </p>
+      <div className="px-6 py-16 text-center">
+        <Inbox size={28} className="mx-auto text-ink-3" aria-hidden="true" />
+        <p className="mt-3 font-semibold text-ink">{emptyMessage}</p>
+        <p className="mt-1 text-sm text-ink-2">{emptyHint}</p>
       </div>
     )
   }
 
   return (
     <>
-      {/* ── Mobile card list (< sm) ───────────────────────────────────────── */}
-      <ul className="sm:hidden divide-y divide-[#E2E8F0]" role="list">
+      {/* ── Mobile list ───────────────────────────────────────────── */}
+      <ul className="divide-y divide-line md:hidden">
         {issues.map((issue) => (
           <li key={issue.id}>
             <Link
               href={`/issues/${issue.id}`}
-              className="flex items-start gap-3 px-4 py-4 hover:bg-[#F8F9FA] transition-colors duration-[150ms] active:bg-[#F1F5F9]"
+              className="flex items-start gap-3 px-4 py-4 active:bg-canvas"
             >
-              {/* Category icon */}
-              <span className="text-xl shrink-0 mt-0.5" aria-hidden="true">
-                {issue.category?.icon ?? '📋'}
-              </span>
-
-              {/* Content */}
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-[#0F172A] line-clamp-2 leading-snug">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2 text-[12px] text-ink-3">
+                  <span className="mono">{issueRef(issue.id)}</span>
+                  <time dateTime={issue.created_at}>
+                    {formatDate(issue.created_at)}
+                  </time>
+                </div>
+                <p className="mt-1 font-semibold leading-snug text-ink">
                   {issue.title}
                 </p>
-                {(issue.community || issue.address) && (
-                  <p className="text-xs text-[#637268] mt-0.5 truncate">
-                    {issue.community ?? issue.address}
-                  </p>
-                )}
-                <div className="flex items-center gap-2 mt-2 flex-wrap">
+                <p className="mt-1 flex items-center gap-1.5 text-[13px] text-ink-2">
+                  <CategoryIcon
+                    category={issue.category}
+                    size={13}
+                    className="text-ink-3"
+                  />
+                  <span className="truncate">
+                    {issue.category?.name ?? 'Other'}
+                    {place(issue, showState) && ` · ${place(issue, showState)}`}
+                  </span>
+                </p>
+                <div className="mt-3 flex items-center gap-3">
                   <StatusBadge status={issue.status} />
-                  <span className="text-xs text-[#637268]">
-                    {issue.report_count} report
-                    {issue.report_count !== 1 ? 's' : ''}
-                  </span>
-                  <span className="text-xs text-[#CBD5E1]">·</span>
-                  <span className="text-xs text-[#637268]">
-                    {formatDistanceToNow(new Date(issue.created_at), {
-                      addSuffix: true,
-                    })}
-                  </span>
-                </div>
-                {/* Mini progress bar */}
-                <div className="mt-2">
-                  <ProgressBar
+                  <SupportMeter
                     count={issue.report_count}
                     threshold={issue.threshold ?? 50}
+                    className="flex-1"
                   />
                 </div>
               </div>
-
               <ChevronRight
                 size={16}
-                strokeWidth={2}
-                className="text-[#CBD5E1] shrink-0 mt-1"
+                className="mt-6 shrink-0 text-line-strong"
                 aria-hidden="true"
               />
             </Link>
@@ -125,113 +101,76 @@ export default function IssueTable({
         ))}
       </ul>
 
-      {/* ── Desktop table (sm+) ───────────────────────────────────────────── */}
-      <div className="hidden sm:block overflow-x-auto">
-        <table
-          className="w-full text-sm border-collapse"
-          role="table"
-          aria-label="Community issues"
-        >
+      {/* ── Desktop table ─────────────────────────────────────────── */}
+      <div className="hidden overflow-x-auto md:block">
+        <table className="data-table" aria-label="Community issues">
           <thead>
-            <tr className="border-b border-[#E2E8F0]">
-              {[
-                { label: 'Issue', width: 'min-w-[240px]' },
-                { label: 'Category', width: 'w-[120px]' },
-                { label: 'Location', width: 'w-[140px]' },
-                { label: 'Status', width: 'w-[120px]' },
-                { label: 'Reports', width: 'w-[140px]' },
-                { label: 'Date', width: 'w-[100px]' },
-                { label: '', width: 'w-10' },
-              ].map((col) => (
-                <th
-                  key={col.label}
-                  scope="col"
-                  className={cn(
-                    'px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-widest text-[#637268]',
-                    col.width,
-                  )}
-                >
-                  {col.label}
-                </th>
-              ))}
+            <tr>
+              <th scope="col" className="w-[44%]">
+                Issue
+              </th>
+              <th scope="col">Category</th>
+              <th scope="col">Status</th>
+              <th scope="col" className="w-[150px]">
+                Support
+              </th>
+              <th scope="col" className="text-right">
+                Reported
+              </th>
             </tr>
           </thead>
-
           <tbody>
             {issues.map((issue) => (
-              <tr
-                key={issue.id}
-                className="group border-b border-[#E2E8F0] last:border-0 hover:bg-[#F8F9FA] transition-colors duration-[150ms] linear"
-              >
-                <td className="px-4 py-3">
+              <tr key={issue.id} className="group">
+                <td>
+                  <span className="mono block text-[12px] text-ink-3">
+                    {issueRef(issue.id)}
+                  </span>
                   <Link
                     href={`/issues/${issue.id}`}
-                    className={cn(
-                      'font-medium text-[#0F172A] line-clamp-2 leading-snug',
-                      'hover:text-[#177353] transition-colors duration-[150ms] linear',
-                      'focus-visible:outline-none focus-visible:underline focus-visible:decoration-[#177353]',
-                    )}
+                    className="mt-0.5 block font-semibold leading-snug text-ink underline-offset-4 group-hover:underline"
                   >
                     {issue.title}
                   </Link>
-                  {(issue.community || issue.address) && (
-                    <p className="text-xs text-[#637268] mt-0.5 truncate">
-                      {issue.community ?? issue.address}
-                    </p>
-                  )}
-                </td>
-
-                <td className="px-4 py-3">
-                  {issue.category ? (
-                    <span className="flex items-center gap-1.5 text-[#475569]">
-                      <span aria-hidden="true">{issue.category.icon}</span>
-                      <span className="text-xs truncate">
-                        {issue.category.name}
+                  {place(issue, showState) && (
+                    <span className="mt-1 flex items-center gap-1 text-[13px] text-ink-2">
+                      <MapPin
+                        size={12}
+                        className="shrink-0 text-ink-3"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">
+                        {place(issue, showState)}
                       </span>
                     </span>
-                  ) : (
-                    <span className="text-[#CBD5E1] text-xs">—</span>
                   )}
                 </td>
-
-                <td className="px-4 py-3">
-                  <span className="text-xs text-[#475569] truncate block">
-                    {issue.lga?.name ?? '—'}
+                <td>
+                  <span className="flex items-center gap-2 whitespace-nowrap text-[13.5px] text-ink-2">
+                    <CategoryIcon
+                      category={issue.category}
+                      size={15}
+                      className="text-ink-3"
+                    />
+                    {issue.category?.name ?? 'Other'}
                   </span>
                 </td>
-
-                <td className="px-4 py-3">
+                <td>
                   <StatusBadge status={issue.status} />
                 </td>
-
-                <td className="px-4 py-3">
-                  <ProgressBar
+                <td>
+                  <SupportMeter
                     count={issue.report_count}
                     threshold={issue.threshold ?? 50}
                   />
                 </td>
-
-                <td className="px-4 py-3">
-                  <span className="text-xs text-[#637268] tabular whitespace-nowrap">
-                    {formatDistanceToNow(new Date(issue.created_at), {
-                      addSuffix: true,
-                    })}
-                  </span>
-                </td>
-
-                <td className="px-4 py-3">
-                  <Link
-                    href={`/issues/${issue.id}`}
-                    className={cn(
-                      'flex items-center justify-center w-7 h-7 rounded-md',
-                      'text-[#CBD5E1] group-hover:text-[#177353] group-hover:bg-[#F0FDF6]',
-                      'transition-colors duration-[150ms] linear',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#177353]',
-                    )}
-                    aria-label={`View issue: ${issue.title}`}
+                <td className="text-right">
+                  <time
+                    dateTime={issue.created_at}
+                    className="mono whitespace-nowrap text-[12.5px] text-ink-2"
                   >
-                    <ChevronRight size={15} strokeWidth={2} />
-                  </Link>
+                    {formatDate(issue.created_at)}
+                  </time>
                 </td>
               </tr>
             ))}

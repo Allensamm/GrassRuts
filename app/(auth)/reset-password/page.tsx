@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Image from 'next/image'
 import { Eye, EyeOff } from 'lucide-react'
 
 export default function ResetPasswordPage() {
@@ -31,12 +30,16 @@ export default function ResetPasswordPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password }),
       })
+      const json = await res.json().catch(() => ({}))
       if (!res.ok) {
-        const json = await res.json()
         setError(json.error || 'Something went wrong.')
         return
       }
-      router.push('/dashboard')
+      router.push(
+        json.destination === '/government/dashboard'
+          ? '/government/dashboard'
+          : '/dashboard',
+      )
     } catch {
       setError('Network error. Check your connection.')
     } finally {
@@ -46,27 +49,18 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="auth-form">
-      <div className="max-w-md w-full mx-auto">
-        <div className="text-center mb-8">
-          <Image
-            src="/logo.svg"
-            alt="Grassruts"
-            width={200}
-            height={40}
-            priority
-          />
-        </div>
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">
-            Set new password
+      <div>
+        <div className="auth-card">
+          <h1 className="mb-2">
+            Choose a new password
           </h1>
-          <p className="text-gray-500 text-sm mb-6">
+          <p className="mb-7 text-ink-2">
             Choose a strong password for your account.
           </p>
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form onSubmit={onSubmit} className="space-y-5">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                New Password
+              <label className="field-label mb-1.5 block">
+                New password
               </label>
               <div className="relative">
                 <input
@@ -75,24 +69,24 @@ export default function ResetPasswordPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="At least 8 characters"
-                  className="w-full px-4 py-3 pr-11 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent"
+                  className="input pr-11"
                 />
                 <button
                   type="button"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                  className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-[4px] text-ink-3 hover:text-ink"
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
             <div>
               <label
                 htmlFor="confirmPassword"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="field-label mb-1.5 block"
               >
-                Confirm Password
+                Confirm password
               </label>
               <input
                 type={showPassword ? 'text' : 'password'}
@@ -100,13 +94,13 @@ export default function ResetPasswordPage() {
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 placeholder="Re-enter your password"
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#177353] focus:border-transparent"
+                className="input"
               />
             </div>
             {error && (
               <div
                 role="alert"
-                className="bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl p-3"
+                className="alert-error"
               >
                 {error}
               </div>
@@ -114,9 +108,9 @@ export default function ResetPasswordPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#177353] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#11573F] transition-colors disabled:opacity-60"
+              className="button button-primary button-block"
             >
-              {loading ? 'Saving...' : 'Save New Password'}
+              {loading ? 'Saving…' : 'Save new password'}
             </button>
           </form>
         </div>

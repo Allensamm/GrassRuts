@@ -32,17 +32,39 @@ Use a separate development Supabase project for test accounts and submissions. A
 
 For an existing database with migrations 001–010, review and apply 011 to a development database first. Apply the migration and matching application release together when deploying later: older clients that write issues directly will be denied after this migration.
 
+**Signup security follow-up:** after 011, apply `supabase/migrations/012_reference_data_permissions.sql`. It makes states, LGAs and categories readable by everyone but writable only by trusted server tooling. The isolated database test reproduced anonymous state edits with migrations through 011 and rejects them after 012. Redeploying the application does not apply 012; an existing installation with 011 already applied needs only this new migration.
+
+**Agency coverage and admin console:** apply `supabase/migrations/013_agency_coverage_and_admin.sql` before deploying the release that contains `/admin`. It adds agencies, the LGAs and categories each agency covers, admin assignment of issues, and the admin activity log. Existing `government_users` keep their current reach: each is moved into its own agency covering their old LGA, their old state's LGAs, or all of Nigeria. The database also refuses agency responses outside an agency's coverage. Until 013 is applied, the agency portal keeps the old single-LGA/state scope and the admin console shows a "Database update needed" notice on agency features.
+
 For a fresh database, apply the SQL files in this order:
 
 1. 001 through 004.
 2. `005_government_portal.sql`, then `005_gov_api.sql`.
-3. 006 through 010, then 011.
+3. 006 through 010, then 011, 012 and 013.
 
 The repository has two historical files numbered 005. Do not use a migration runner that assumes unique numeric versions without first reconciling that history. The isolated database test applies the explicit order above. Fixes to the guarded constraints in 006/007 support fresh installations; do not rerun already-applied historical migrations on production.
 
 Create a public Storage bucket named `evidence` before applying 011. The migration sets a 5 MB object limit, permits JPEG/PNG/WebP, and confines uploads to the authenticated account's folder. Public photos should never contain private documents or identifiable bystanders. `scripts/seed-locations.mjs` contains the location seed workflow; review its target before running it.
 
 Configure Supabase authentication to allow the local app URL and its confirmation/reset routes when using a development project.
+
+## Admin console and agency onboarding
+
+The admin console is at `/admin`. Only the verified account whose email matches `ADMIN_EMAIL` can open it; every change is written to the activity log.
+
+- **Issues:** search and filter every issue, change its status, assign it to an agency, edit its text, review flagged support, or delete it.
+- **Agencies:** onboard a public body, then tick the LGAs it covers (a whole state at once, individual LGAs, or all of Nigeria) and, optionally, the categories it handles. Its staff see only issues inside that coverage, plus any issue assigned to the agency.
+- **Staff accounts:** adding a staff member creates their sign-in and shows a one-time link. Send it to them directly; it lets them set a password, then they sign in at `/government`. The link is not stored or emailed by Grassruts. Create a new one from the agency page if it expires.
+- **Residents, categories, activity log:** browse accounts, edit category names and the authority shown as usually responsible, and review admin changes.
+
+## Signup and email verification
+
+- Keep email confirmations enabled and anonymous sign-ins disabled in Supabase Auth. A read-only settings check on 2026-10-08 confirmed these settings on the configured project.
+- Set the production Site URL to `https://grassrut.com` and allow the app's callback URLs: `https://grassrut.com/api/auth/confirm` and `https://grassrut.com/api/auth/confirm?next=/reset-password`. Use the corresponding localhost URLs only for development. `NEXT_PUBLIC_APP_URL` must match the intended environment.
+- The confirmation handler supports both Supabase PKCE `code` callbacks and email-template `token_hash` links. For custom templates, signup links should use `/api/auth/confirm?token_hash={{ .TokenHash }}&type=email`, and recovery links should use `/api/auth/confirm?token_hash={{ .TokenHash }}&type=recovery` on the app's configured origin. Default PKCE links need to be opened in the browser that started the request.
+- Verify actual delivery using a test inbox: sign up, confirm the email, complete a profile, sign out/in, then request a password reset. Automated tests stub Auth responses; they do not verify SMTP delivery or production email templates.
+- Configure password strength at Supabase Auth as well as in the app. Direct calls to the public Supabase Auth API bypass the app's password validation, disposable-email filtering and custom rate limits; Supabase's own protections must cover that route. Review [Supabase password security](https://supabase.com/docs/guides/auth/password-security) and [Auth rate limits](https://supabase.com/docs/guides/auth/rate-limits).
+- CAPTCHA is not integrated into these forms. Adding it requires a site widget and passing its token to Supabase on signup, login and recovery, then enabling the provider in Supabase. Enabling CAPTCHA alone will break these flows. See [Supabase CAPTCHA setup](https://supabase.com/docs/guides/auth/auth-captcha).
 
 The seed script reads credentials from the environment and only writes when called with `--apply`. Without that flag it prints the selected project host and exits. Load your development environment explicitly, for example `node --env-file=.env.local scripts/seed-locations.mjs`, and verify the target before adding `--apply`.
 
@@ -58,6 +80,17 @@ The seed script reads credentials from the environment and only writes when call
 ## Security boundaries
 
 **Previously exposed credential:** a hard-coded Supabase service-role key was found in the tracked location seed script and removed from the working tree. Treat that old key as exposed. Replace it everywhere it is used and revoke/disable the old key in Supabase. Creating a replacement alone does not invalidate the exposed key, and deleting it from source does not remove it from existing Git history.
+
+**2026-10-09 verification: unresolved.** The historical service-role credential still returned HTTP 200 for a read-only request for zero rows from the protected profiles table. The public key was denied the equivalent request. This confirms the exposed credential is still accepted; it does not establish whether anyone else has used it. The local server key is a new `sb_secret_` key. The checked production browser bundles already use a publishable key; `.env.local` was updated to that same public key after validating it against the configured project. Production backend settings and other integrations still need to be checked before deactivation.
+
+To retire the exposed credential without breaking clients:
+
+1. In Supabase **Settings → API Keys**, obtain a publishable key (`sb_publishable_...`). Put it in the existing `NEXT_PUBLIC_SUPABASE_ANON_KEY` variable in both `.env.local` and Vercel. The variable name can stay unchanged.
+2. Confirm every backend uses the replacement `sb_secret_...` key in `SUPABASE_SERVICE_ROLE_KEY`, including Vercel and any scripts or integrations.
+3. Redeploy so browser assets contain the publishable key, restart local development, and verify access.
+4. Deactivate the legacy `anon`/`service_role` keys in Supabase **Settings → API Keys**, then verify the old credential is rejected. Review Auth/API logs for unexpected activity. Replacing keys in environment variables or applying migration 012 does not retire the exposed key.
+
+See [Supabase's compromised-key procedure](https://supabase.com/docs/guides/getting-started/api-keys) and [migration guide](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys). No production environment variables or Supabase settings were changed during this review.
 
 - Profiles and individual reporting/voting records are restricted to their owners. Public views expose evidence and aggregate vote counts.
 - Trusted issue writes use server-only, transactional database functions. Browser clients cannot bypass moderation by inserting an issue directly.
@@ -78,7 +111,7 @@ npm run build
 npm audit --omit=dev
 ```
 
-Tests run against an isolated PGlite database, with no production credentials or writes. They cover private profiles, immutable trusted fields, reporter-only voting, atomic/idempotent submission, rate limiting, upload ownership, jurisdiction boundaries, per-account draft encryption, and private-page cache exclusion. PostGIS is omitted from this test database; actual Supabase auth/storage integration still needs a development-project test.
+Tests run against an isolated PGlite database and route handlers with stubbed external services, with no production credentials or writes. They cover signup confirmation and recovery callbacks, session cookie preservation, duplicate-email responses, rejected tokens/redirects, missing admin configuration, private profiles, profile creation and privilege escalation, read-only reference data, immutable trusted fields, reporter-only voting, atomic/idempotent submission, rate limiting, upload ownership, jurisdiction boundaries, per-account draft encryption, and private-page cache exclusion. PostGIS is omitted from this test database; actual Supabase auth/storage integration still needs a development-project test.
 
 The production dependency audit reports zero known vulnerabilities at the time of this change. Five high-severity advisories remain in the development-only ESLint/glob dependency chain. The audit's suggested forced downgrade of Next's ESLint package was not applied; follow upstream fixes before accepting untrusted repositories into that tooling.
 
