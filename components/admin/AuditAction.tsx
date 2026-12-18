@@ -13,6 +13,8 @@ const LABELS: Record<string, string> = {
   'issue.flag_cleared': 'Confirmed support is genuine',
   'issue.escalation_rejected': 'Rejected escalation',
   'issue.edited': 'Edited issue text',
+  'issue.published': 'Published held report',
+  'issue.rejected': 'Rejected or hid report',
   'issue.deleted': 'Deleted issue',
   'category.updated': 'Updated category',
 }

@@ -1,5 +1,5 @@
 import Link from '@/components/ui/Link'
-import { MapPin } from 'lucide-react'
+import { EyeOff, MapPin } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/Badge'
 import CategoryIcon from '@/components/ui/CategoryIcon'
 import SupportMeter from '@/components/ui/SupportMeter'
@@ -8,9 +8,11 @@ import type { IssueListItem } from '@/types'
 
 interface IssueCardProps {
   issue: IssueListItem
+  /** Shown above the status, e.g. for the reporter's own held reports. */
+  notice?: string | null
 }
 
-export default function IssueCard({ issue }: IssueCardProps) {
+export default function IssueCard({ issue, notice }: IssueCardProps) {
   const place = [issue.community, issue.lga?.name].filter(Boolean).join(', ')
   return (
     <Link
@@ -39,6 +41,12 @@ export default function IssueCard({ issue }: IssueCardProps) {
         </p>
       )}
       <div className="min-h-4 flex-1" aria-hidden="true" />
+      {notice && (
+        <p className="mb-3 flex items-center gap-1.5 text-[13px] font-medium text-[var(--st-high-fg)]">
+          <EyeOff size={14} className="shrink-0" aria-hidden="true" />
+          {notice}
+        </p>
+      )}
       <div className="flex items-center gap-3 border-t border-line pt-4">
         <StatusBadge status={issue.status} />
         <SupportMeter

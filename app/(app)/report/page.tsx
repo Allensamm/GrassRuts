@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Camera,
   Check,
+  Clock,
   CloudOff,
   Eye,
   Loader2,
@@ -127,6 +128,10 @@ export default function ReportPage() {
   const [createdIssueId, setCreatedIssueId] = useState<string | null>(null)
   const [isDisaspora, setIsDisaspora] = useState<boolean | null>(null)
   const [queuedOffline, setQueuedOffline] = useState(false)
+  /** Set when moderation saved the report hidden, pending a person's check. */
+  const [heldReason, setHeldReason] = useState<string | null>(null)
+  /** "Gwagwalada, FCT": the only area this account can report in. */
+  const [homeArea, setHomeArea] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -149,10 +154,16 @@ export default function ReportPage() {
       setDraftReady(true)
       supabase
         .from('users')
-        .select('is_diaspora')
+        .select('is_diaspora, lga:lgas(name, state:states(name))')
         .eq('id', user.id)
         .single()
-        .then(({ data }) => setIsDisaspora(data?.is_diaspora ?? false))
+        .then(({ data }) => {
+          setIsDisaspora(data?.is_diaspora ?? false)
+          const lga = Array.isArray(data?.lga) ? data.lga[0] : data?.lga
+          const state = Array.isArray(lga?.state) ? lga.state[0] : lga?.state
+          if (lga?.name)
+            setHomeArea([lga.name, state?.name].filter(Boolean).join(', '))
+        })
     })
   }, [])
 
@@ -349,6 +360,10 @@ export default function ReportPage() {
         return
       }
       setCreatedIssueId(json.issue_id)
+      if (json.held)
+        setHeldReason(
+          json.reason || 'A moderator will check it before it is published.',
+        )
       setStep('success')
       if (draftOwner) await draftStore.remove(draftOwner)
     } catch {
@@ -436,13 +451,15 @@ export default function ReportPage() {
       <div className="app-content">
         <div className="panel mx-auto max-w-xl overflow-hidden">
           <div
-            className={`px-8 py-8 text-center ${queuedOffline ? 'bg-[var(--warning-bg)]' : 'bg-brand-tint'}`}
+            className={`px-8 py-8 text-center ${queuedOffline || heldReason ? 'bg-[var(--warning-bg)]' : 'bg-brand-tint'}`}
           >
             <span
-              className={`mx-auto grid h-12 w-12 place-items-center rounded-full text-white ${queuedOffline ? 'bg-[var(--st-resolved-dot)]' : 'bg-brand'}`}
+              className={`mx-auto grid h-12 w-12 place-items-center rounded-full text-white ${queuedOffline || heldReason ? 'bg-[var(--st-resolved-dot)]' : 'bg-brand'}`}
             >
               {queuedOffline ? (
                 <CloudOff size={22} aria-hidden="true" />
+              ) : heldReason ? (
+                <Clock size={22} aria-hidden="true" />
               ) : (
                 <Check size={24} aria-hidden="true" />
               )}
@@ -450,16 +467,35 @@ export default function ReportPage() {
             <h1 className="mt-4 text-2xl">
               {queuedOffline
                 ? 'Saved on this device'
-                : 'Your report has been recorded'}
+                : heldReason
+                  ? 'Submitted for review'
+                  : 'Your report has been recorded'}
             </h1>
           </div>
           <div className="p-8">
-            <p className="leading-relaxed text-ink-2">
-              {queuedOffline
-                ? 'You’re offline, so your report is saved on this device. It will be sent automatically the next time you’re connected. Keep this tab open and stay signed in. Failed reports stay available to retry.'
-                : 'It is now part of the public record for your LGA. As more residents back it, it gains visibility. At 50 reports it is flagged high priority for the responsible agency.'}
-            </p>
-            {!queuedOffline && (
+            {heldReason && !queuedOffline ? (
+              <>
+                <p className="leading-relaxed text-ink-2">
+                  Your report is saved but not public yet. Residents can only
+                  report issues in the local government area on their account,
+                  and we could not confirm this one is in yours.
+                </p>
+                <p className="callout callout-warning mt-4 text-[14.5px]">
+                  {heldReason}
+                </p>
+                <p className="mt-4 leading-relaxed text-ink-2">
+                  You’ll get a notification when a moderator publishes it or
+                  explains why not. Only you can see it until then.
+                </p>
+              </>
+            ) : (
+              <p className="leading-relaxed text-ink-2">
+                {queuedOffline
+                  ? 'You’re offline, so your report is saved on this device. It will be sent automatically the next time you’re connected. Keep this tab open and stay signed in. Failed reports stay available to retry.'
+                  : 'It is now part of the public record for your LGA. As more residents back it, it gains visibility. At 50 reports it is flagged high priority for the responsible agency.'}
+              </p>
+            )}
+            {!queuedOffline && !heldReason && (
               <ol className="mt-6 space-y-3 border-t border-line pt-5 text-[14.5px] text-ink-2">
                 <li className="flex gap-3">
                   <span className="mono text-ink-3">01</span> Share the issue
@@ -686,8 +722,15 @@ export default function ReportPage() {
               {step === 'location' && (
                 <div className="space-y-6">
                   <p className="text-ink-2">
-                    Precise locations help agencies find the problem. Your
-                    report will be filed in your registered LGA.
+                    Precise locations help agencies find the problem. You can
+                    only report issues in{' '}
+                    {homeArea ? (
+                      <strong className="text-ink">{homeArea}</strong>
+                    ) : (
+                      'your registered LGA'
+                    )}
+                    , the area on your account. Reports that point somewhere
+                    else are refused or held for a moderator to check.
                   </p>
                   <div>
                     <button
@@ -1050,7 +1093,9 @@ export default function ReportPage() {
             <ol className="panel-body space-y-3 text-[14px] leading-relaxed text-ink-2">
               <li className="flex gap-3">
                 <span className="mono text-ink-3">01</span>
-                Moderation checks it is a shared community issue.
+                Moderation checks it is a shared community issue in your LGA.
+                If the location is unclear, a person checks it before it goes
+                public.
               </li>
               <li className="flex gap-3">
                 <span className="mono text-ink-3">02</span>

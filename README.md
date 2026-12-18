@@ -19,7 +19,7 @@ Use `.env.example` as a reference for `.env.local`. Do not overwrite an existing
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anonymous/publishable project key                                 |
 | `NEXT_PUBLIC_APP_URL`           | App origin for authentication callbacks; `http://localhost:3000` locally |
 | `SUPABASE_SERVICE_ROLE_KEY`     | Server-only database operations and shared rate limiting                 |
-| `ANTHROPIC_API_KEY`             | Server-only moderation for new issues                                    |
+| `ANTHROPIC_API_KEY`             | Server-only moderation for new issues (Claude Haiku 5.5)                 |
 | `ADMIN_EMAIL`                   | Verified account allowed to open the `/admin` console                    |
 
 The public URL and key are enough to preview public pages and sign in during development. New issue submission requires both server-only keys and the database migration below. Missing configuration returns an error and preserves the form draft.
@@ -36,11 +36,13 @@ For an existing database with migrations 001–010, review and apply 011 to a de
 
 **Agency coverage and admin console:** apply `supabase/migrations/013_agency_coverage_and_admin.sql` before deploying the release that contains `/admin`. It adds agencies, the LGAs and categories each agency covers, admin assignment of issues, and the admin activity log. Existing `government_users` keep their current reach: each is moved into its own agency covering their old LGA, their old state's LGAs, or all of Nigeria. The database also refuses agency responses outside an agency's coverage. Until 013 is applied, the agency portal keeps the old single-LGA/state scope and the admin console shows a "Database update needed" notice on agency features.
 
+**Report review queue:** apply `supabase/migrations/014_report_review_queue.sql` after 013 and before deploying the release that holds reports for review. It adds a moderation state to every issue (existing issues stay published), hides held and rejected issues from everyone except the resident who filed them and the admin console, stops anyone backing, voting on or responding to them, and notifies the reporter when an admin decides. Until 014 is applied, reports that moderation would hold are refused with the reason instead, and the admin console shows a "Database update needed" notice on the review queue.
+
 For a fresh database, apply the SQL files in this order:
 
 1. 001 through 004.
 2. `005_government_portal.sql`, then `005_gov_api.sql`.
-3. 006 through 010, then 011, 012 and 013.
+3. 006 through 010, then 011, 012, 013 and 014.
 
 The repository has two historical files numbered 005. Do not use a migration runner that assumes unique numeric versions without first reconciling that history. The isolated database test applies the explicit order above. Fixes to the guarded constraints in 006/007 support fresh installations; do not rerun already-applied historical migrations on production.
 
@@ -53,6 +55,7 @@ Configure Supabase authentication to allow the local app URL and its confirmatio
 The admin console is at `/admin`. Only the verified account whose email matches `ADMIN_EMAIL` can open it; every change is written to the activity log.
 
 - **Issues:** search and filter every issue, change its status, assign it to an agency, edit its text, review flagged support, or delete it.
+- **Held for review:** reports whose location moderation could not confirm wait on the overview, hidden from the public. Each shows the reporter's registered LGA, what the report says about the location, why it was held, its photos and a map link for its pin. Publish it, or reject it with a reason the reporter will see. Any published issue can be hidden the same way, for example reports filed before these checks existed.
 - **Agencies:** onboard a public body, then tick the LGAs it covers (a whole state at once, individual LGAs, or all of Nigeria) and, optionally, the categories it handles. Its staff see only issues inside that coverage, plus any issue assigned to the agency.
 - **Staff accounts:** adding a staff member creates their sign-in and shows a one-time link. Send it to them directly; it lets them set a password, then they sign in at `/government`. The link is not stored or emailed by Grassruts. Create a new one from the agency page if it expires.
 - **Residents, categories, activity log:** browse accounts, edit category names and the authority shown as usually responsible, and review admin changes.
@@ -86,7 +89,15 @@ Measured on a simulated budget Android phone against a local production build, t
 
 **Admin console.** `/admin` is new. It gives the `ADMIN_EMAIL` account one place to see and manage everything: an overview of open work, issues needing moderation, escalated issues that no agency can see, and recent agency responses; a searchable, filterable issue list where any issue can have its status changed, be assigned to an agency, be edited, have flagged support reviewed, or be deleted; agency onboarding with the coverage checklist and staff accounts; residents; categories; and an activity log of every admin change. See [Admin console and agency onboarding](#admin-console-and-agency-onboarding).
 
-**Database and tests.** Migration `013_agency_coverage_and_admin.sql` adds the agency tables, issue assignment, the coverage rule and the admin activity log, and moves existing government accounts into agencies without changing what they can see. It has not been applied to any database as part of this change. New tests run the migration in the isolated database and cover coverage, assignment, inactive agencies, the API-key route, row-level security and the onboarding form. Further tests check the data saver detection and the session-cookie check that runs before first paint. The full suite passes (26 tests).
+**Reports stay in the reporter's area.** A resident can only report issues in the LGA on their account. The database already filed every report under that LGA, but the community and address fields were free text, so a Gwagwalada account could file a report saying "Ibadan". Three checks now run before a report is saved:
+
+1. **Place names.** The community and address are compared with a list of well-known Nigerian cities, towns and districts, and with state names. A place that is only in another state ("Ibadan" from an FCT account) is refused with an explanation. A place in the same state but a different LGA ("Kubwa" from a Gwagwalada account) is held for review. Street and landmark names such as "Ibadan Street" or "Lagos-Ibadan Expressway" are ignored, and unfamiliar names are never a problem on their own. A map pin more than 400 km from the reporter's state capital (further than any part of any state) is refused; one outside Nigeria is held.
+2. **AI review.** Claude Haiku 5.5 now sees the reporter's registered LGA and state alongside the title, description, community, address and map pin. It approves, refuses (a personal matter, or a place it recognises as being elsewhere), or holds the report when it is unsure. Its answer must match a fixed format. If it cannot be reached, nothing is published and the reporter is asked to try again.
+3. **Review queue.** A held report is saved but hidden: only its reporter can see it, with the reason, until an admin publishes or rejects it from the admin console. The reporter is notified either way.
+
+These checks raise the bar; they cannot prove where someone lives. The LGA on an account is still chosen by the resident at signup.
+
+**Database and tests.** Migration `013_agency_coverage_and_admin.sql` adds the agency tables, issue assignment, the coverage rule and the admin activity log, and moves existing government accounts into agencies without changing what they can see. It has not been applied to any database as part of this change. New tests run the migration in the isolated database and cover coverage, assignment, inactive agencies, the API-key route, row-level security and the onboarding form. Further tests check the data saver detection and the session-cookie check that runs before first paint. Migration `014_report_review_queue.sql` adds the review queue; it has not been applied to any database either. New tests cover the place-name and map-pin checks (including report GR-03AE98), how the location check and the AI answer combine (with the AI replaced by a stub, so no API calls are made), and, in the isolated database, that held issues and their photos stay hidden and cannot be backed, updated or covered until published. The full suite passes (42 tests).
 
 ## Security boundaries
 
@@ -105,6 +116,7 @@ See [Supabase's compromised-key procedure](https://supabase.com/docs/guides/gett
 
 - Profiles and individual reporting/voting records are restricted to their owners. Public views expose evidence and aggregate vote counts.
 - Trusted issue writes use server-only, transactional database functions. Browser clients cannot bypass moderation by inserting an issue directly.
+- Held and rejected issues are visible only to the resident who filed them and to the admin console. Row-level security hides them from visitors, other residents and agency staff, and every server route that reads issues with the service-role key also leaves them out. The database refuses to let anyone back, respond to or cover them, and residents cannot change an issue's moderation state.
 - Agency reads and updates are limited to the agency's coverage (its LGAs and categories, plus issues assigned to it), for both staff accounts and API keys; status changes retain an audit entry. Agency tables are read-only to signed-in users, and only server code using the service-role key can change coverage. Admin console actions re-check the admin account on every request and are recorded in the activity log.
 - Idempotency keys belong to a submitting account. Report totals are derived from actual report rows.
 - Rate limits are shared through Postgres in production and fail closed if unavailable. Local development permits an in-memory fallback. Client-IP attribution currently supports Vercel's trusted header; other hosts share a conservative fallback bucket and need an appropriate trusted-proxy integration before deployment.
@@ -122,8 +134,8 @@ npm run build
 npm audit --omit=dev
 ```
 
-Tests run against an isolated PGlite database and route handlers with stubbed external services, with no production credentials or writes. They cover signup confirmation and recovery callbacks, session cookie preservation, duplicate-email responses, rejected tokens/redirects, missing admin configuration, private profiles, profile creation and privilege escalation, read-only reference data, immutable trusted fields, reporter-only voting, atomic/idempotent submission, rate limiting, upload ownership, jurisdiction boundaries, agency coverage and assignment, the agency onboarding form, per-account draft encryption, and private-page cache exclusion. PostGIS is omitted from this test database; actual Supabase auth/storage integration still needs a development-project test.
+Tests run against an isolated PGlite database and route handlers with stubbed external services, with no production credentials or writes. They cover signup confirmation and recovery callbacks, session cookie preservation, duplicate-email responses, rejected tokens/redirects, missing admin configuration, private profiles, profile creation and privilege escalation, read-only reference data, immutable trusted fields, reporter-only voting, atomic/idempotent submission, rate limiting, upload ownership, jurisdiction boundaries, agency coverage and assignment, the agency onboarding form, report location checks and the review queue, per-account draft encryption, and private-page cache exclusion. PostGIS is omitted from this test database; actual Supabase auth/storage integration still needs a development-project test.
 
 On 2026-12-18, `npm audit --omit=dev` reported four advisories in packages that were already installed: one critical in `next` 16.4.0 (affected range 16.0.0–16.4.4), one high in `zod` (below 4.6.6), one high in `ws` (via Supabase Realtime) and one moderate in `semver` (via `sharp`). They were fixed by upgrading to `next` 16.4.6 and `zod` 4.6.7 and by `npm audit fix` for `ws` and `semver`. `npm audit` now reports no known vulnerabilities, including development dependencies. No forced upgrades or downgrades were applied.
 
-For this release, lint, type checking, the test suite and a production build pass. Public routes and protected-page redirects were checked over HTTP, and the landing page was checked visually on desktop and mobile, with and without WebGL. The admin forms were checked visually with sample data only. Signed-in end-to-end checks of the admin console and agency dashboard still need a configured development database with migration 013 applied.
+For this release, lint, type checking, the test suite and a production build pass. Public routes and protected-page redirects were checked over HTTP, and the landing page was checked visually on desktop and mobile, with and without WebGL. The admin forms were checked visually with sample data only. Signed-in end-to-end checks of the admin console, the agency dashboard and the review queue still need a configured development database with migrations 013 and 014 applied. The AI moderator's answers on real reports have not been sampled yet: no live Claude API calls were made while building the location checks.

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import {
   CheckCircle,
   ExternalLink,
+  EyeOff,
   Flag,
   MapPin,
   XCircle,
@@ -13,6 +14,7 @@ import { getAgencies, isMissingSchema, UUID_RE } from '@/lib/admin/data'
 import { agencyCoversIssue } from '@/lib/agency-scope'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { one } from '@/lib/relations'
+import { moderationStatus } from '@/lib/review'
 import { formatDate, issueRef, timeAgo } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/Badge'
 import CategoryIcon from '@/components/ui/CategoryIcon'
@@ -23,11 +25,15 @@ import {
   AssignForm,
   ContentForm,
   DeleteIssueForm,
+  HideIssueForm,
+  ReviewForms,
   StatusForm,
 } from '@/components/admin/IssueForms'
 import {
   assignIssueAction,
   deleteIssueAction,
+  publishIssueAction,
+  rejectIssueAction,
   resolveFlagAction,
   setIssueStatusAction,
   updateIssueContentAction,
@@ -53,14 +59,15 @@ export default async function AdminIssuePage({
   if (!issue) notFound()
 
   const [
-    { data: evidence },
+    { data: evidenceRows },
     { data: updates },
     { data: reporters, count: reporterCount },
     { data: votes },
     audit,
     { agencies, missing },
   ] = await Promise.all([
-    db.from('public_issue_evidence').select('url, created_at').eq('issue_id', id),
+    // Read through reports, not the public view, so held issues show photos too.
+    db.from('reports').select('evidence(url, created_at)').eq('issue_id', id),
     db
       .from('issue_updates')
       .select('id, update_type, message, actor_name, created_at')
@@ -87,6 +94,10 @@ export default async function AdminIssuePage({
     getAgencies(),
   ])
 
+  const evidence = (evidenceRows ?? []).flatMap(
+    (r) => (r.evidence ?? []) as { url: string; created_at: string }[],
+  )
+  const visibility = moderationStatus(issue)
   const category = one(
     issue.category as {
       name: string
@@ -126,7 +137,17 @@ export default async function AdminIssuePage({
     [
       'Coordinates',
       issue.lat != null && issue.lng != null
-        ? <span key="c" className="mono text-[12.5px]">{Number(issue.lat).toFixed(4)}, {Number(issue.lng).toFixed(4)}</span>
+        ? (
+            <a
+              key="c"
+              href={`https://www.openstreetmap.org/?mlat=${Number(issue.lat)}&mlon=${Number(issue.lng)}#map=15/${Number(issue.lat)}/${Number(issue.lng)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="prose-link mono text-[12.5px]"
+            >
+              {Number(issue.lat).toFixed(4)}, {Number(issue.lng).toFixed(4)}
+            </a>
+          )
         : '—',
     ],
   ]
@@ -143,6 +164,11 @@ export default async function AdminIssuePage({
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <StatusBadge status={issue.status} />
+        {visibility !== 'published' && (
+          <span className="tag" style={{ color: 'var(--st-high-fg)', borderColor: 'currentColor' }}>
+            {visibility === 'held' ? 'Hidden: held for review' : 'Hidden: rejected'}
+          </span>
+        )}
         {issue.flagged_reason && (
           <span className="tag" style={{ color: 'var(--error)', borderColor: 'currentColor' }}>
             Flagged
@@ -164,12 +190,51 @@ export default async function AdminIssuePage({
             <span>Reported {timeAgo(issue.created_at)}</span>
           </p>
         </div>
-        <Link href={`/issues/${issue.id}`} className="button button-secondary button-sm" target="_blank">
-          Public page <ExternalLink size={14} aria-hidden="true" />
-        </Link>
+        {visibility === 'published' && (
+          <Link href={`/issues/${issue.id}`} className="button button-secondary button-sm" target="_blank">
+            Public page <ExternalLink size={14} aria-hidden="true" />
+          </Link>
+        )}
       </div>
 
       {missing && <div className="mt-6"><MigrationNotice /></div>}
+
+      {visibility !== 'published' && (
+        <section
+          className={`callout mt-6 ${visibility === 'held' ? 'callout-warning' : 'callout-neutral'}`}
+          aria-labelledby="review-heading"
+        >
+          <h2 id="review-heading" className="flex items-center gap-2 text-[16px] font-semibold text-ink">
+            <EyeOff size={16} aria-hidden="true" />
+            {visibility === 'held'
+              ? 'Held for review: not public yet'
+              : 'Rejected: only the reporter can see this'}
+          </h2>
+          {issue.moderation_note && (
+            <p className="mt-1.5 text-[14.5px] text-ink-2">
+              <span className="font-semibold text-ink">
+                {visibility === 'held' ? 'Why it was held:' : 'Reason given:'}
+              </span>{' '}
+              {issue.moderation_note}
+            </p>
+          )}
+          <p className="mt-1.5 text-[14px] text-ink-2">
+            The account that filed it is registered in{' '}
+            <span className="font-semibold text-ink">
+              {[lga?.name, stateName].filter(Boolean).join(', ') || 'an unknown area'}
+            </span>
+            . Check the community, address, photos and map pin below against
+            that area. Nobody else can see, back or respond to it until it is
+            published.
+          </p>
+          <ReviewForms
+            publishAction={publishIssueAction.bind(null, issue.id)}
+            rejectAction={rejectIssueAction.bind(null, issue.id)}
+            status={visibility}
+            suggestedReason={issue.moderation_note ?? null}
+          />
+        </section>
+      )}
 
       {issue.flagged_reason && (
         <div className="callout callout-error mt-6">
@@ -205,7 +270,7 @@ export default async function AdminIssuePage({
                   <span className="font-semibold text-ink">Address or landmark:</span> {issue.address}
                 </p>
               )}
-              {!!evidence?.length && (
+              {!!evidence.length && (
                 <div className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-4">
                   {evidence.map((e, i) => (
                     <a key={e.url} href={e.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-[4px] border border-line">
@@ -322,6 +387,26 @@ export default async function AdminIssuePage({
               </ul>
             )}
           </section>
+
+          {visibility === 'published' && (
+            <details className="panel group">
+              <summary className="panel-header cursor-pointer list-none">
+                <h2>Hide from the public</h2>
+                <span className="text-[13px] text-ink-3 group-open:hidden">
+                  For reports filed outside the reporter’s area
+                </span>
+              </summary>
+              <div className="panel-body">
+                <p className="mb-4 max-w-2xl text-[14.5px] text-ink-2">
+                  Removes the issue from public pages, agencies and the
+                  government API, and stops anyone backing it. The reporter
+                  keeps access and sees your reason. You can publish it again
+                  later. Needs migration 014.
+                </p>
+                <HideIssueForm action={rejectIssueAction.bind(null, issue.id)} />
+              </div>
+            </details>
+          )}
 
           <section className="panel border-[var(--error)]" aria-labelledby="danger-heading">
             <div className="panel-header">

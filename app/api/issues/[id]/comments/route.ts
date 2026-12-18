@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { rateLimit, getClientIp } from '@/lib/rate-limit'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { isPublished } from '@/lib/review'
 import { z } from 'zod'
 
 const schema = z.object({
@@ -54,6 +55,16 @@ export async function POST(
 
     const body = await request.json()
     const { body: commentBody } = schema.parse(body)
+
+    if (!z.string().uuid().safeParse(issueId).success)
+      return NextResponse.json({ error: 'Issue not found' }, { status: 404 })
+    const { data: issue } = await supabase
+      .from('issues')
+      .select('*')
+      .eq('id', issueId)
+      .maybeSingle()
+    if (!issue || !isPublished(issue))
+      return NextResponse.json({ error: 'Issue not found' }, { status: 404 })
 
     const { data, error } = await createAdminClient()
       .from('comments')

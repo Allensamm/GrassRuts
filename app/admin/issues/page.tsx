@@ -1,12 +1,14 @@
 import Link from '@/components/ui/Link'
-import { ChevronRight, Flag, Search } from 'lucide-react'
+import { ChevronRight, EyeOff, Flag, Search } from 'lucide-react'
 import { requireAdmin } from '@/lib/admin/auth'
 import {
   getAgencies,
   getCategoryOptions,
+  isMissingSchema,
   lgaLabel,
   UUID_RE,
 } from '@/lib/admin/data'
+import { moderationStatus } from '@/lib/review'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { one, pageNumber } from '@/lib/relations'
 import { formatDate, issueRef } from '@/lib/utils'
@@ -24,6 +26,11 @@ const STATUSES = [
   ['resolved', 'Awaiting verification'],
   ['verified', 'Community verified'],
 ] as const
+const VISIBILITY = [
+  ['held', 'Held for review'],
+  ['rejected', 'Rejected'],
+  ['published', 'Public'],
+] as const
 
 type Search = {
   q?: string
@@ -32,6 +39,7 @@ type Search = {
   category?: string
   agency?: string
   flagged?: string
+  review?: string
   sort?: string
   page?: string
   deleted?: string
@@ -53,6 +61,7 @@ export default async function AdminIssuesPage({
   const agency =
     sp.agency === 'none' || UUID_RE.test(sp.agency ?? '') ? sp.agency! : ''
   const flagged = sp.flagged === '1'
+  const review = VISIBILITY.some(([v]) => v === sp.review) ? (sp.review ?? '') : ''
   const sort = sp.sort === 'support' ? 'support' : 'newest'
 
   const [{ data: states }, categories, { agencies, missing }] =
@@ -73,6 +82,7 @@ export default async function AdminIssuesPage({
   if (status) query = query.eq('status', status)
   if (categoryId) query = query.eq('category_id', categoryId)
   if (flagged) query = query.not('flagged_reason', 'is', null)
+  if (review) query = query.eq('moderation_status', review)
   if (agency && !missing)
     query =
       agency === 'none'
@@ -107,6 +117,7 @@ export default async function AdminIssuesPage({
       category: categoryId ? String(categoryId) : '',
       agency,
       flagged: flagged ? '1' : '',
+      review,
       sort: sort === 'support' ? 'support' : '',
     }).filter((entry): entry is [string, string] => Boolean(entry[1])),
   )
@@ -222,6 +233,17 @@ export default async function AdminIssuesPage({
             Flagged for review only
           </label>
           <label className="flex items-center gap-2 text-[14.5px] text-ink">
+            Show
+            <select name="review" defaultValue={review} className="select min-h-9 w-auto py-1.5">
+              <option value="">All issues</option>
+              {VISIBILITY.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-[14.5px] text-ink">
             Sort by
             <select name="sort" defaultValue={sort} className="select min-h-9 w-auto py-1.5">
               <option value="newest">Newest first</option>
@@ -250,7 +272,11 @@ export default async function AdminIssuesPage({
             {sort === 'support' ? 'Most supported first' : 'Newest first'}
           </span>
         </div>
-        {error ? (
+        {review && isMissingSchema(error) ? (
+          <div className="panel-body">
+            <MigrationNotice feature="review" />
+          </div>
+        ) : error ? (
           <p className="panel-body text-ink-2">Issues could not be loaded.</p>
         ) : !issues?.length ? (
           <p className="panel-body text-center text-ink-2">
@@ -276,6 +302,7 @@ export default async function AdminIssuesPage({
                 {issues.map((issue) => {
                   const category = one(issue.category as { name: string; slug: string } | null)
                   const place = lgaLabel(issue.lga)
+                  const visibility = moderationStatus(issue)
                   return (
                     <tr key={issue.id}>
                       <td className="max-w-[360px]">
@@ -284,6 +311,12 @@ export default async function AdminIssuesPage({
                           {issue.flagged_reason && (
                             <span className="inline-flex items-center gap-1 text-error">
                               <Flag size={12} aria-hidden="true" /> Flagged
+                            </span>
+                          )}
+                          {visibility !== 'published' && (
+                            <span className="inline-flex items-center gap-1 text-[var(--st-high-fg)]">
+                              <EyeOff size={12} aria-hidden="true" />
+                              {visibility === 'held' ? 'Held' : 'Rejected'}
                             </span>
                           )}
                         </p>

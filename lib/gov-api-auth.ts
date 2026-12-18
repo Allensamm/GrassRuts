@@ -61,12 +61,14 @@ export async function getJurisdictionIssue(
   scope: { lga_id: number | null; state_id: number | null },
 ) {
   const admin = createAdminClient()
+  // '*' so this works before and after migration 014 adds moderation_status.
   const { data: issue } = await admin
     .from('issues')
-    .select('id,status,title,lga_id')
+    .select('*')
     .eq('id', id)
     .maybeSingle()
-  if (!issue) return null
+  const { isPublished } = await import('./review')
+  if (!issue || !isPublished(issue)) return null
   const { data: lga } = await admin
     .from('lgas')
     .select('state_id')

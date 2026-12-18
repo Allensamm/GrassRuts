@@ -141,6 +141,8 @@ export interface Notification {
     | 'resolution_request'
     | 'new_issue'
     | 'watchlist_update'
+    | 'report_published'
+    | 'report_rejected'
   title: string
   message: string
   issue_id?: string

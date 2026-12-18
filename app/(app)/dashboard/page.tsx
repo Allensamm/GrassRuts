@@ -5,6 +5,7 @@ import { ArrowRight, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import PageIntro from '@/components/ui/PageIntro'
 import IssueTable from '@/components/issues/IssueTable'
+import { isPublished } from '@/lib/review'
 import FilterSidebar from '@/components/dashboard/FilterSidebar'
 import type { IssueStatus } from '@/types'
 
@@ -95,9 +96,9 @@ export default async function DashboardPage({ searchParams }: Props) {
   let query = supabase
     .from('issues')
     .select(
-      `id, title, description, status, report_count, threshold,
-      community, address, created_at, updated_at,
-      category:categories(name, icon, slug), lga:lgas(name)`,
+      // '*' includes moderation_status after migration 014; the reporter's
+      // own unpublished issues are left out below (they are in My reports).
+      `*, category:categories(name, icon, slug), lga:lgas(name)`,
       { count: 'exact' },
     )
     .range((pageNumber(page) - 1) * 20, pageNumber(page) * 20 - 1)
@@ -138,7 +139,7 @@ export default async function DashboardPage({ searchParams }: Props) {
     .order('id')
 
   const { data: issues, error: queryError, count: totalMatches } = await query
-  const issueList = (issues ?? []).map((issue) => ({
+  const issueList = (issues ?? []).filter(isPublished).map((issue) => ({
     ...issue,
     category: one(issue.category),
     lga: one(issue.lga),

@@ -283,3 +283,107 @@ export function CategoryRowForm({
     </form>
   )
 }
+
+/** Publish or reject an issue that moderation held for review. */
+export function ReviewForms({
+  publishAction,
+  rejectAction,
+  status,
+  suggestedReason,
+}: {
+  publishAction: Action
+  rejectAction: Action
+  status: 'held' | 'rejected'
+  suggestedReason: string | null
+}) {
+  const publish = useFormAction(publishAction)
+  const reject = useFormAction(rejectAction)
+  return (
+    <div className="mt-4 grid items-start gap-5 md:grid-cols-2">
+      <form onSubmit={publish.onSubmit} className="space-y-3">
+        <div className="field">
+          <label htmlFor="publish-note" className="field-label">
+            Note <span className="field-optional">(for the audit log)</span>
+          </label>
+          <FieldError message={publish.state?.fieldErrors?.note} />
+          <input
+            id="publish-note"
+            name="note"
+            maxLength={500}
+            className="input"
+            placeholder="How you confirmed the location"
+          />
+        </div>
+        <button
+          type="submit"
+          className="button button-primary button-sm"
+          disabled={publish.pending}
+        >
+          {publish.pending
+            ? 'Publishing…'
+            : status === 'held'
+              ? 'It is in their area: publish'
+              : 'Publish anyway'}
+        </button>
+        <FormMessage state={publish.state} />
+      </form>
+      {status === 'held' && (
+        <form onSubmit={reject.onSubmit} className="space-y-3">
+          <div className="field">
+            <label htmlFor="reject-reason" className="field-label">
+              Reason the reporter will see
+            </label>
+            <FieldError message={reject.state?.fieldErrors?.reason} />
+            <textarea
+              id="reject-reason"
+              name="reason"
+              rows={3}
+              maxLength={500}
+              defaultValue={suggestedReason ?? ''}
+              className="textarea"
+            />
+          </div>
+          <button
+            type="submit"
+            className="button button-danger button-sm"
+            disabled={reject.pending}
+          >
+            {reject.pending ? 'Saving…' : 'Reject report'}
+          </button>
+          <FormMessage state={reject.state} />
+        </form>
+      )}
+    </div>
+  )
+}
+
+/** Take a published issue off the public record, with a reason. */
+export function HideIssueForm({ action }: { action: Action }) {
+  const { state, pending, onSubmit } = useFormAction(action)
+  return (
+    <form onSubmit={onSubmit} className="space-y-3">
+      <div className="field">
+        <label htmlFor="hide-reason" className="field-label">
+          Reason the reporter will see
+        </label>
+        <FieldError message={state?.fieldErrors?.reason} />
+        <textarea
+          id="hide-reason"
+          name="reason"
+          rows={3}
+          maxLength={500}
+          className="textarea"
+          placeholder="e.g. “Ibadan” is in Oyo State, but this account is registered in Gwagwalada, FCT."
+        />
+      </div>
+      <button
+        type="submit"
+        className="button button-danger button-sm"
+        disabled={pending}
+      >
+        {pending ? 'Saving…' : 'Hide from the public'}
+      </button>
+      <FormMessage state={state} />
+    </form>
+  )
+}

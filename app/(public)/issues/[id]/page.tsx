@@ -5,6 +5,7 @@ import {
   BadgeCheck,
   CalendarDays,
   CircleCheck,
+  EyeOff,
   FileText,
   Landmark,
   MapPin,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 import Link from '@/components/ui/Link'
 import { createClient } from '@/lib/supabase/server'
+import { moderationStatus } from '@/lib/review'
 import { cn, formatDate, isRecent, issueRef, timeAgo } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/Badge'
 import CategoryIcon from '@/components/ui/CategoryIcon'
@@ -44,10 +46,11 @@ export default async function IssueDetailPage({ params }: Props) {
     supabase.auth.getUser(),
     supabase
       .from('issues')
+      // '*' includes moderation_status once migration 014 is applied. Row
+      // security only returns an unpublished issue to the resident who filed it.
       .select(
         `
-      id, title, description, status, report_count, threshold, lga_id,
-      community, address, created_at, escalated_at, resolved_at, verified_at,
+      *,
       category:categories(slug, name, icon, government_body),
       lga:lgas(id, name, state:states(name))
     `,
@@ -73,6 +76,8 @@ export default async function IssueDetailPage({ params }: Props) {
 
   if (!issue) notFound()
 
+  const visibility = moderationStatus(issue)
+  const hidden = visibility !== 'published'
   const category = one(issue.category)
   const lga = one(issue.lga)
   const lgaState = Array.isArray(lga?.state) ? lga.state[0] : lga?.state
@@ -130,7 +135,9 @@ export default async function IssueDetailPage({ params }: Props) {
   timeline.push({
     date: issue.created_at,
     label: 'Issue reported',
-    sublabel: 'Filed by a resident of this LGA and published after moderation.',
+    sublabel: hidden
+      ? 'Filed by you. Not public: a moderator is checking it.'
+      : 'Filed by a resident of this LGA and published after moderation.',
     kind: 'reported',
   })
   if (issue.escalated_at) {
@@ -309,6 +316,33 @@ export default async function IssueDetailPage({ params }: Props) {
 
       <div className="site-container grid gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-6">
+          {hidden && (
+            <section
+              className={cn(
+                'callout',
+                visibility === 'held' ? 'callout-warning' : 'callout-neutral',
+              )}
+              aria-labelledby="review-heading"
+            >
+              <h2
+                id="review-heading"
+                className="flex items-center gap-2 text-[16px] font-semibold text-ink"
+              >
+                <EyeOff size={16} aria-hidden="true" />
+                {visibility === 'held'
+                  ? 'Waiting for a moderator: only you can see this'
+                  : 'Not published: only you can see this'}
+              </h2>
+              {issue.moderation_note && (
+                <p className="mt-1.5 text-[14.5px]">{issue.moderation_note}</p>
+              )}
+              <p className="mt-1.5 text-[14.5px]">
+                {visibility === 'held'
+                  ? 'Residents can only report issues in the local government area on their account. A moderator will publish this or explain why not, and you’ll get a notification either way.'
+                  : 'If the issue is in your local government area, you can file a new report with a clearer community, address or map pin.'}
+              </p>
+            </section>
+          )}
           {(voteError || evidenceError || updatesError) && (
             <p role="status" className="callout callout-warning">
               Some photos, activity, or verification totals are temporarily
@@ -431,26 +465,30 @@ export default async function IssueDetailPage({ params }: Props) {
           </section>
 
           <p className="text-[13.5px] text-ink-3">
-            Issues are public. Account details of reporters are not shown.
+            {hidden
+              ? 'This report is visible only to you until a moderator publishes it.'
+              : 'Issues are public. Account details of reporters are not shown.'}{' '}
             Please keep personal information out of reports and photos.
           </p>
         </div>
 
         <aside className="space-y-4" aria-label="Issue actions and details">
-          <RealtimeReportCount
-            issueId={id}
-            initialCount={issue.report_count}
-            threshold={issue.threshold}
-            initialStatus={issue.status}
-          >
-            <AddReportButton
-              signedIn={!!user}
+          {!hidden && (
+            <RealtimeReportCount
               issueId={id}
-              userHasReported={userHasReported}
-              isResolved={isResolved}
-              isDisaspora={isDisaspora}
-            />
-          </RealtimeReportCount>
+              initialCount={issue.report_count}
+              threshold={issue.threshold}
+              initialStatus={issue.status}
+            >
+              <AddReportButton
+                signedIn={!!user}
+                issueId={id}
+                userHasReported={userHasReported}
+                isResolved={isResolved}
+                isDisaspora={isDisaspora}
+              />
+            </RealtimeReportCount>
+          )}
 
           <section className="panel" aria-labelledby="authority-heading">
             <div className="panel-body">
@@ -475,27 +513,29 @@ export default async function IssueDetailPage({ params }: Props) {
             </div>
           </section>
 
-          <section className="panel" aria-labelledby="follow-heading">
-            <div className="panel-body">
-              <h2 id="follow-heading" className="eyebrow">
-                Follow this issue
-              </h2>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <ShareButton
-                  title={issue.title}
-                  reportCount={issue.report_count}
-                  lgaName={lga?.name ?? 'your area'}
-                />
-                {lga && user && (
-                  <WatchlistButton
-                    lgaId={lga.id}
-                    lgaName={lga.name}
-                    initialWatching={isWatching}
+          {!hidden && (
+            <section className="panel" aria-labelledby="follow-heading">
+              <div className="panel-body">
+                <h2 id="follow-heading" className="eyebrow">
+                  Follow this issue
+                </h2>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <ShareButton
+                    title={issue.title}
+                    reportCount={issue.report_count}
+                    lgaName={lga?.name ?? 'your area'}
                   />
-                )}
+                  {lga && user && (
+                    <WatchlistButton
+                      lgaId={lga.id}
+                      lgaName={lga.name}
+                      initialWatching={isWatching}
+                    />
+                  )}
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+          )}
 
           <section className="panel" aria-labelledby="record-heading">
             <div className="panel-body">

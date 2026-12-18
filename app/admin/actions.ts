@@ -534,6 +534,132 @@ export async function resolveFlagAction(
   revalidateIssue(issueId)
 }
 
+// ── Review queue (migration 014) ────────────────────────────────────────
+
+const NEEDS_REVIEW_MIGRATION: FormState = {
+  ok: false,
+  message:
+    'The database is missing the review queue. Apply supabase/migrations/014_report_review_queue.sql, then try again.',
+}
+
+/** Make a held or rejected issue public. The reporter is notified. */
+export async function publishIssueAction(
+  issueId: string,
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const actor = await getAdmin()
+  if (!actor) return SESSION_EXPIRED
+  if (!id.safeParse(issueId).success)
+    return { ok: false, message: 'Issue not found.' }
+  const note = z
+    .string()
+    .trim()
+    .max(500, 'Keep the note under 500 characters')
+    .safeParse(String(form.get('note') ?? ''))
+  if (!note.success) return { ok: false, fieldErrors: fieldErrors(note.error) }
+
+  const db = createAdminClient()
+  const { data: current } = await db
+    .from('issues')
+    .select('*')
+    .eq('id', issueId)
+    .maybeSingle()
+  if (!current) return { ok: false, message: 'Issue not found.' }
+  if (!('moderation_status' in current)) return NEEDS_REVIEW_MIGRATION
+  if (current.moderation_status === 'published')
+    return { ok: true, message: 'This issue is already public.' }
+
+  const { data: changed, error } = await db
+    .from('issues')
+    .update({
+      moderation_status: 'published',
+      moderation_note: null,
+      moderated_at: new Date().toISOString(),
+    })
+    .eq('id', issueId)
+    .eq('moderation_status', current.moderation_status)
+    .select('id')
+  if (error) return { ok: false, message: 'The issue could not be published.' }
+  if (!changed?.length)
+    return { ok: false, message: 'Someone else just decided this. Reload the page.' }
+
+  await recordAudit(actor, 'issue.published', { type: 'issue', id: issueId }, {
+    from: current.moderation_status,
+    to: 'published',
+    held_reason: current.moderation_note ?? null,
+    note: note.data || null,
+  })
+  revalidateIssue(issueId)
+  return { ok: true, message: 'Published. The reporter has been told.' }
+}
+
+/**
+ * Decline a held issue, or take a published one down. Either way it is
+ * hidden from everyone but its reporter, who sees the reason.
+ */
+export async function rejectIssueAction(
+  issueId: string,
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const actor = await getAdmin()
+  if (!actor) return SESSION_EXPIRED
+  if (!id.safeParse(issueId).success)
+    return { ok: false, message: 'Issue not found.' }
+  const parsed = z
+    .object({
+      reason: z
+        .string()
+        .trim()
+        .min(10, 'Tell the reporter why, in at least 10 characters')
+        .max(500, 'Keep the reason under 500 characters'),
+    })
+    .safeParse(fields(form, ['reason']))
+  if (!parsed.success)
+    return { ok: false, fieldErrors: fieldErrors(parsed.error) }
+
+  const db = createAdminClient()
+  const { data: current } = await db
+    .from('issues')
+    .select('*')
+    .eq('id', issueId)
+    .maybeSingle()
+  if (!current) return { ok: false, message: 'Issue not found.' }
+  if (!('moderation_status' in current)) return NEEDS_REVIEW_MIGRATION
+  if (current.moderation_status === 'rejected')
+    return { ok: true, message: 'This issue is already hidden.' }
+
+  const { data: changed, error } = await db
+    .from('issues')
+    .update({
+      moderation_status: 'rejected',
+      moderation_note: parsed.data.reason,
+      moderated_at: new Date().toISOString(),
+    })
+    .eq('id', issueId)
+    .eq('moderation_status', current.moderation_status)
+    .select('id')
+  if (error) return { ok: false, message: 'The decision could not be saved.' }
+  if (!changed?.length)
+    return { ok: false, message: 'Someone else just decided this. Reload the page.' }
+
+  await recordAudit(actor, 'issue.rejected', { type: 'issue', id: issueId }, {
+    from: current.moderation_status,
+    to: 'rejected',
+    held_reason: current.moderation_note ?? null,
+    note: parsed.data.reason,
+  })
+  revalidateIssue(issueId)
+  return {
+    ok: true,
+    message:
+      current.moderation_status === 'held'
+        ? 'Rejected. The reporter has been told why.'
+        : 'Hidden from the public. The reporter has been told why.',
+  }
+}
+
 export async function updateIssueContentAction(
   issueId: string,
   _prev: FormState,

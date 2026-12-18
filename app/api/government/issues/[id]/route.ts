@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canAccessIssue, getGovernmentContext } from '@/lib/government'
 import { one } from '@/lib/relations'
+import { isPublished } from '@/lib/review'
 import { z } from 'zod'
 
 const schema = z.object({
@@ -44,6 +45,7 @@ export async function POST(
       .maybeSingle()
     if (
       !issue ||
+      !isPublished(issue) ||
       !canAccessIssue(context, {
         lga_id: issue.lga_id,
         category_id: issue.category_id,

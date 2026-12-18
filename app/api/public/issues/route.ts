@@ -2,6 +2,7 @@ import { one } from '@/lib/relations'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { verifyGovApiKey, hasPermission } from '@/lib/gov-api-auth'
+import { isPublished } from '@/lib/review'
 
 /**
  * GET /api/public/issues
@@ -44,11 +45,11 @@ export async function GET(request: NextRequest) {
 
   let query = admin
     .from('issues')
+    // '*' rather than a column list so held issues can be dropped below
+    // whether or not migration 014 has been applied.
     .select(
       `
-      id, title, description, status, report_count, threshold,
-      community, address, lat, lng,
-      created_at, escalated_at, resolved_at, verified_at,
+      *,
       category:categories(name, slug, icon, government_body),
       lga:lgas(id, name, state:states(id, name, code))
     `,
@@ -105,7 +106,7 @@ export async function GET(request: NextRequest) {
     )
 
   // Normalise nested joins
-  const normalised = (issues ?? []).map((issue) => {
+  const normalised = (issues ?? []).filter(isPublished).map((issue) => {
     const r = issue
     const cat = one(r.category)
     const lga = one(r.lga)

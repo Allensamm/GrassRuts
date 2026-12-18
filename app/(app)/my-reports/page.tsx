@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import Link from '@/components/ui/Link'
 import { createClient } from '@/lib/supabase/server'
 import IssueCard from '@/components/issues/IssueCard'
+import { reviewNotice } from '@/lib/review'
 import PageIntro from '@/components/ui/PageIntro'
 import { FileText, Plus } from 'lucide-react'
 
@@ -22,8 +23,7 @@ export default async function MyReportsPage() {
       issue_id,
       created_at,
       issue:issues(
-        id, title, description, status, report_count, threshold,
-        community, address, created_at, updated_at,
+        *,
         category:categories(name, icon, slug),
         lga:lgas(name)
       )
@@ -77,7 +77,11 @@ export default async function MyReportsPage() {
           </p>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {issues.map((issue) => (
-              <IssueCard key={issue.id} issue={issue} />
+              <IssueCard
+                key={issue.id}
+                issue={issue}
+                notice={reviewNotice(issue)}
+              />
             ))}
           </div>
         </>

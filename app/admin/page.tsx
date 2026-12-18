@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CheckCircle,
   CheckCircle2,
+  EyeOff,
   Flag,
   MapPinOff,
   XCircle,
@@ -26,6 +27,8 @@ export default async function AdminOverviewPage() {
 
   const [
     total,
+    heldCount,
+    { data: held, error: heldError },
     flaggedCount,
     high,
     review,
@@ -38,6 +41,13 @@ export default async function AdminOverviewPage() {
     { agencies, missing },
   ] = await Promise.all([
     issueCount(),
+    issueCount().eq('moderation_status', 'held'),
+    db
+      .from('issues')
+      .select('id, title, community, address, moderation_note, created_at, lga:lgas(name, state:states(name))')
+      .eq('moderation_status', 'held')
+      .order('created_at', { ascending: true })
+      .limit(6),
     issueCount().not('flagged_reason', 'is', null),
     issueCount().eq('status', 'high_priority'),
     issueCount().eq('status', 'in_review'),
@@ -95,6 +105,7 @@ export default async function AdminOverviewPage() {
   const figure = (r: { count: number | null }) => r.count ?? 0
   const KPIS = [
     { label: 'Issues on record', value: figure(total), dot: 'var(--ink)', href: '/admin/issues' },
+    { label: 'Held for review', value: figure(heldCount), dot: 'var(--st-resolved-dot)', href: '/admin/issues?review=held' },
     { label: 'Flagged for review', value: figure(flaggedCount), dot: 'var(--error)', href: '/admin/issues?flagged=1' },
     { label: 'High priority', value: figure(high), dot: 'var(--st-high-dot)', href: '/admin/issues?status=high_priority' },
     { label: 'Under review', value: figure(review), dot: 'var(--st-review-dot)', href: '/admin/issues?status=in_review' },
@@ -111,7 +122,7 @@ export default async function AdminOverviewPage() {
       />
       {missing && <MigrationNotice />}
 
-      <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         {KPIS.map((k) => (
           <Link key={k.label} href={k.href} className="kpi block transition-colors hover:border-ink-3">
             <dt className="kpi-label">
@@ -126,6 +137,57 @@ export default async function AdminOverviewPage() {
       </dl>
 
       <div className="grid items-start gap-6 xl:grid-cols-2">
+        <section className="panel overflow-hidden xl:col-span-2" aria-labelledby="held-heading">
+          <div className="panel-header">
+            <h2 id="held-heading" className="flex items-center gap-2">
+              <EyeOff size={15} className="text-[var(--st-resolved-dot)]" aria-hidden="true" />
+              Held for review
+            </h2>
+            <Link href="/admin/issues?review=held" className="text-link text-sm">
+              All held reports
+            </Link>
+          </div>
+          {isMissingSchema(heldError) ? (
+            <div className="panel-body">
+              <MigrationNotice feature="review" />
+            </div>
+          ) : !held?.length ? (
+            <div className="px-6 py-10 text-center">
+              <CheckCircle2 size={26} className="mx-auto text-brand" aria-hidden="true" />
+              <p className="mt-3 font-semibold text-ink">No reports waiting</p>
+              <p className="mt-1 text-sm text-ink-2">
+                Reports whose location moderation cannot confirm wait here,
+                hidden, until you publish or reject them.
+              </p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-line">
+              {held.map((issue) => {
+                const place = lgaLabel(issue.lga)
+                return (
+                  <li key={issue.id}>
+                    <Link href={`/admin/issues/${issue.id}`} className="group block px-5 py-4 hover:bg-canvas">
+                      <p className="mono text-[12px] text-ink-3">
+                        {issueRef(issue.id)} · held {timeAgo(issue.created_at)}
+                      </p>
+                      <p className="mt-0.5 font-semibold text-ink group-hover:underline">{issue.title}</p>
+                      <p className="mt-0.5 text-[13.5px] text-ink-2">
+                        Says: {[issue.community, issue.address].filter(Boolean).join(', ') || 'no location given'}{' '}
+                        · Account in {[place.name, place.state].filter(Boolean).join(', ')}
+                      </p>
+                      {issue.moderation_note && (
+                        <p className="mt-2 rounded-[4px] bg-[var(--warning-bg)] px-2.5 py-1.5 text-[13.5px] text-ink-2">
+                          {issue.moderation_note}
+                        </p>
+                      )}
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+
         <section className="panel overflow-hidden" aria-labelledby="flagged-heading">
           <div className="panel-header">
             <h2 id="flagged-heading" className="flex items-center gap-2">
