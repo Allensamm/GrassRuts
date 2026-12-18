@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import {
   ArrowRight,
   BadgeCheck,
@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import PublicHeader from '@/components/layout/PublicHeader'
 import PublicFooter from '@/components/layout/PublicFooter'
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/public'
 import { StatusBadge } from '@/components/ui/Badge'
 import CategoryIcon from '@/components/ui/CategoryIcon'
 import SupportMeter from '@/components/ui/SupportMeter'
@@ -52,8 +52,12 @@ const PRINCIPLES = [
   },
 ]
 
+// The home page is the same for everyone: it is built once, served from
+// Vercel's network, and rebuilt in the background at most once a minute.
+export const revalidate = 60
+
 export default async function Home() {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
   const countBy = (status?: string) => {
     let q = supabase.from('issues').select('id', { count: 'exact', head: true })
     if (status) q = q.eq('status', status)
@@ -103,14 +107,20 @@ export default async function Home() {
     const stateName = one(one(row.lga)?.state)?.name ?? null
     const position = pinPosition(row.id, row.lat, row.lng, stateName)
     if (!position) return []
+    // Four decimal places (about 11 m) is plenty for a national map and
+    // keeps each pin's share of the page small.
+    const round = (n: number) => Math.round(n * 1e4) / 1e4
     return [
       {
         id: row.id,
         ref: issueRef(row.id),
         title: row.title,
         status: row.status,
-        support: Math.min(1, row.report_count / Math.max(1, row.threshold)),
+        support: round(
+          Math.min(1, row.report_count / Math.max(1, row.threshold)),
+        ),
         ...position,
+        at: [round(position.at[0]), round(position.at[1])] as [number, number],
       },
     ]
   })
@@ -228,7 +238,7 @@ export default async function Home() {
                   </span>
                 ))}
                 <span className="ml-auto text-ink-3">
-                  Pin height shows support
+                  Bigger pins have more support
                 </span>
               </div>
             </div>

@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { requireAdmin } from '@/lib/admin/auth'
 import { isMissingSchema } from '@/lib/admin/data'
 import { createAdminClient } from '@/lib/supabase/admin'

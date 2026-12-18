@@ -98,8 +98,13 @@ export async function proxy(request: NextRequest) {
   return supabaseResponse
 }
 
+// Skipped: static files, and public pages that never read the session (home,
+// about, explore, policies, contact). Without the proxy, Vercel can answer
+// those from its cache with no function call or Supabase Auth round trip.
+// A page that reads the session (for example /issues/[id]) must stay
+// matched, so its tokens are refreshed here.
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!$|about$|explore$|privacy$|terms$|contact$|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

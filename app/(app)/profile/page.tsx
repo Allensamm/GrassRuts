@@ -13,7 +13,7 @@ import {
   Globe,
   MapPin,
 } from 'lucide-react'
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import PageIntro from '@/components/ui/PageIntro'
 
 export default function ProfilePage() {

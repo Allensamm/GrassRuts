@@ -1,7 +1,11 @@
 import { one, pageNumber } from '@/lib/relations'
-import { createClient } from '@/lib/supabase/server'
+import {
+  EXPLORE_PAGE_SIZE,
+  getStateOptions,
+  searchPublicIssues,
+} from '@/lib/public-data'
 import PageIntro from '@/components/ui/PageIntro'
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { List, Map as MapIcon, Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { CATEGORIES, STATUSES } from '@/lib/categories'
 import ExploreFilters from '@/components/issues/ExploreFilters'
@@ -38,57 +42,33 @@ export default async function ExplorePage({ searchParams }: Props) {
     page,
   } = await searchParams
   const isMapView = view === 'map'
-  const supabase = await createClient()
-
-  const { data: states } = await supabase
-    .from('states')
-    .select('id, name')
-    .order('name')
-
-  let query = supabase
-    .from('issues')
-    .select(
-      `
-      id, title, description, status, report_count, threshold,
-      community, address, created_at, updated_at, lat, lng,
-      category:categories(name, icon, slug),
-      lga:lgas(name, state:states(id, name))
-    `,
-      { count: 'exact' },
-    )
-    .order('report_count', { ascending: false })
-
-  if (status && VALID_STATUSES.includes(status as IssueStatus)) {
-    query = query.eq('status', status)
-  }
-
-  if (category) {
-    const { data: cat } = await supabase
-      .from('categories')
-      .select('id')
-      .eq('slug', category)
-      .single()
-    query = query.eq('category_id', cat?.id ?? -1)
-  }
-
-  if (q?.trim())
-    query = query.ilike(
-      'title',
-      `%${q.trim().slice(0, 100).replace(/[%_]/g, '')}%`,
-    )
-  if (stateFilter) {
-    const { data: lgas } = await supabase
-      .from('lgas')
-      .select('id')
-      .eq('state_id', Number(stateFilter))
-    query = query.in(
-      'lga_id',
-      (lgas ?? []).map((l) => l.id),
-    )
-  }
   const currentPage = pageNumber(page)
-  query = query.range((currentPage - 1) * 24, currentPage * 24 - 1)
-  const { data: rawIssues, error, count } = await query
+  const stateId = Number(stateFilter)
+  const search = q?.trim().slice(0, 100).replace(/[%_]/g, '')
+
+  // Both lookups are cached on the server: states for a day, results for a
+  // minute, so most visits do not wait for the database.
+  const [states, results] = await Promise.all([
+    getStateOptions().catch(() => null),
+    searchPublicIssues({
+      status:
+        status && VALID_STATUSES.includes(status as IssueStatus)
+          ? (status as IssueStatus)
+          : undefined,
+      category: category || undefined,
+      stateId:
+        stateFilter && Number.isInteger(stateId) && stateId > 0
+          ? stateId
+          : stateFilter
+            ? -1
+            : undefined,
+      q: search || undefined,
+      page: currentPage,
+    }).catch(() => null),
+  ])
+  const error = results === null
+  const rawIssues = results?.rows
+  const count = results?.count
 
   // Normalise joins and filter by state
   const issues = (rawIssues ?? [])
@@ -123,8 +103,9 @@ export default async function ExplorePage({ searchParams }: Props) {
   }))
 
   const total = count ?? 0
-  const firstShown = total === 0 ? 0 : (currentPage - 1) * 24 + 1
-  const lastShown = Math.min(currentPage * 24, total)
+  const firstShown =
+    total === 0 ? 0 : (currentPage - 1) * EXPLORE_PAGE_SIZE + 1
+  const lastShown = Math.min(currentPage * EXPLORE_PAGE_SIZE, total)
   const baseParams = {
     ...(category ? { category } : {}),
     ...(status ? { status } : {}),
@@ -299,7 +280,7 @@ export default async function ExplorePage({ searchParams }: Props) {
                     Previous
                   </Link>
                 )}
-                {currentPage * 24 < total && (
+                {currentPage * EXPLORE_PAGE_SIZE < total && (
                   <Link
                     className="button button-secondary button-sm"
                     href={pageHref(currentPage + 1)}

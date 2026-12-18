@@ -1,16 +1,16 @@
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { Plus } from 'lucide-react'
-import { createClient } from '@/lib/supabase/server'
 import { Brand } from './Brand'
 import NoticeBar from './NoticeBar'
 import PublicNav from './PublicNav'
 
-export default async function PublicHeader() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
+/**
+ * Identical for every visitor, so the pages that use it can be cached. The
+ * account link is chosen in the browser before first paint from the session
+ * cookie (see app/layout.tsx); the server checks the session itself on every
+ * page that needs an account.
+ */
+export default function PublicHeader() {
   return (
     <>
       <NoticeBar />
@@ -19,11 +19,11 @@ export default async function PublicHeader() {
           <Brand descriptor />
           <PublicNav className="hidden items-center gap-1 md:flex" />
           <div className="flex items-center gap-2">
-            <Link
-              href={user ? '/dashboard' : '/login'}
-              className="nav-link"
-            >
-              {user ? 'Dashboard' : 'Sign in'}
+            <Link href="/login" className="nav-link auth-out">
+              Sign in
+            </Link>
+            <Link href="/dashboard" className="nav-link auth-in">
+              Dashboard
             </Link>
             <Link href="/report" className="button button-primary button-sm">
               <Plus size={16} aria-hidden="true" />

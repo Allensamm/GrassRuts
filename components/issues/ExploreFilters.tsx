@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { CATEGORIES, STATUSES } from '@/lib/categories'
 import CategoryIcon from '@/components/ui/CategoryIcon'

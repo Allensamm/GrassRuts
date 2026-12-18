@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { MapPin } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/Badge'
 import CategoryIcon from '@/components/ui/CategoryIcon'

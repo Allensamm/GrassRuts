@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { afterLoad, isLiteMode } from '@/lib/client/after-load'
 import SupportMeter from '@/components/ui/SupportMeter'
 
 interface Props {
@@ -23,30 +23,48 @@ export default function RealtimeReportCount({
   const [count, setCount] = useState(initialCount)
   const [status, setStatus] = useState(initialStatus)
 
+  // Live updates are an extra: the server already rendered the current count.
+  // The realtime library and its connection start only after the page has
+  // loaded, and never in data saver mode.
   useEffect(() => {
-    const supabase = createClient()
+    if (isLiteMode()) return
+    let cancelled = false
+    let stop: (() => void) | undefined
 
-    const channel = supabase
-      .channel(`issue-${issueId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'issues',
-          filter: `id=eq.${issueId}`,
-        },
-        (payload) => {
-          if (payload.new.report_count !== undefined)
-            setCount(payload.new.report_count as number)
-          if (payload.new.status !== undefined)
-            setStatus(payload.new.status as string)
-        },
-      )
-      .subscribe()
+    const cancelWait = afterLoad(() => {
+      import('@/lib/supabase/client')
+        .then(({ createClient }) => {
+          if (cancelled) return
+          const supabase = createClient()
+          const channel = supabase
+            .channel(`issue-${issueId}`)
+            .on(
+              'postgres_changes',
+              {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'issues',
+                filter: `id=eq.${issueId}`,
+              },
+              (payload) => {
+                if (payload.new.report_count !== undefined)
+                  setCount(payload.new.report_count as number)
+                if (payload.new.status !== undefined)
+                  setStatus(payload.new.status as string)
+              },
+            )
+            .subscribe()
+          stop = () => void supabase.removeChannel(channel)
+        })
+        .catch(() => {
+          // The server-rendered count stays.
+        })
+    })
 
     return () => {
-      supabase.removeChannel(channel)
+      cancelled = true
+      cancelWait()
+      stop?.()
     }
   }, [issueId])
 

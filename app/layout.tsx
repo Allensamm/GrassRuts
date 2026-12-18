@@ -3,17 +3,23 @@ import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google'
 import AuthPrivacyBoundary from '@/components/AuthPrivacyBoundary'
 import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration'
 import MotionRoot from '@/components/motion/MotionRoot'
+import { HEAD_SCRIPT } from '@/lib/head-script'
 import './globals.css'
 
+// Not preloaded: text shows at once in a size-matched system font, and the
+// font files never compete with the page on a slow connection. In data saver
+// mode the CSS switches to system fonts, so they are not downloaded at all.
 const plexSans = IBM_Plex_Sans({
   subsets: ['latin'],
   display: 'swap',
+  preload: false,
   variable: '--font-plex-sans',
 })
 
 const plexMono = IBM_Plex_Mono({
   subsets: ['latin'],
   display: 'swap',
+  preload: false,
   variable: '--font-plex-mono',
   weight: ['400', '500'],
 })
@@ -56,13 +62,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        {/* Before first paint: lets CSS know JavaScript and motion are available. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html:
-              "document.documentElement.dataset.motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'reduce':'ok'",
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: HEAD_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-white font-sans">
         <a href="#main-content" className="skip-link">

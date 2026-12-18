@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { CheckCircle2, ChevronRight, MapPinned, Tags } from 'lucide-react'
 import AgencyBar from '@/components/layout/AgencyBar'
 import PageIntro from '@/components/ui/PageIntro'

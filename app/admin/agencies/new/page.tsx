@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { requireAdmin } from '@/lib/admin/auth'
 import { getAgencies, getCategoryOptions, getStatesWithLgas } from '@/lib/admin/data'
 import PageIntro from '@/components/ui/PageIntro'

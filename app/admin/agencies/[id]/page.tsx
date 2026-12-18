@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { notFound } from 'next/navigation'
 import { Power, UserCheck, UserX } from 'lucide-react'
 import { requireAdmin } from '@/lib/admin/auth'

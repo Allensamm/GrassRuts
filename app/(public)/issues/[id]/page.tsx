@@ -11,7 +11,7 @@ import {
   TrendingUp,
   type LucideIcon,
 } from 'lucide-react'
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { createClient } from '@/lib/supabase/server'
 import { cn, formatDate, isRecent, issueRef, timeAgo } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/Badge'
@@ -31,22 +31,45 @@ export default async function IssueDetailPage({ params }: Props) {
   const { id } = await params
   const supabase = await createClient()
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  const { data: issue } = await supabase
-    .from('issues')
-    .select(
-      `
+  // Independent lookups run together: one wait for the database, not five.
+  const [
+    {
+      data: { user },
+    },
+    { data: issue },
+    { data: voteCounts, error: voteError },
+    { data: evidence, error: evidenceError },
+    { data: govUpdates, error: updatesError },
+  ] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase
+      .from('issues')
+      .select(
+        `
       id, title, description, status, report_count, threshold, lga_id,
       community, address, created_at, escalated_at, resolved_at, verified_at,
       category:categories(slug, name, icon, government_body),
       lga:lgas(id, name, state:states(name))
     `,
-    )
-    .eq('id', id)
-    .single()
+      )
+      .eq('id', id)
+      .single(),
+    supabase
+      .from('public_resolution_counts')
+      .select('confirmed,denied')
+      .eq('issue_id', id)
+      .maybeSingle(),
+    supabase
+      .from('public_issue_evidence')
+      .select('url')
+      .eq('issue_id', id)
+      .limit(9),
+    supabase
+      .from('issue_updates')
+      .select('update_type, message, created_at, actor_name')
+      .eq('issue_id', id)
+      .order('created_at', { ascending: true }),
+  ])
 
   if (!issue) notFound()
 
@@ -92,25 +115,8 @@ export default async function IssueDetailPage({ params }: Props) {
     isWatching = !!watchEntry
   }
 
-  const { data: voteCounts, error: voteError } = await supabase
-    .from('public_resolution_counts')
-    .select('confirmed,denied')
-    .eq('issue_id', id)
-    .maybeSingle()
   const confirmedCount = voteCounts?.confirmed ?? 0,
     deniedCount = voteCounts?.denied ?? 0
-  const { data: evidence, error: evidenceError } = await supabase
-    .from('public_issue_evidence')
-    .select('url')
-    .eq('issue_id', id)
-    .limit(9)
-
-  // Government updates (timeline)
-  const { data: govUpdates, error: updatesError } = await supabase
-    .from('issue_updates')
-    .select('update_type, message, created_at, actor_name')
-    .eq('issue_id', id)
-    .order('created_at', { ascending: true })
 
   // Build timeline
   type TimelineKind = 'reported' | 'escalated' | 'agency' | 'resolved' | 'verified'

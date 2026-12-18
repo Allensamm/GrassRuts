@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { MailCheck } from 'lucide-react'
 
 export default function ForgotPasswordPage() {

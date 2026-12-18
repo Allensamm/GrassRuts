@@ -1,5 +1,6 @@
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { Brand } from './Brand'
+import DataSaverToggle from './DataSaverToggle'
 
 const COLUMNS = [
   {
@@ -58,9 +59,12 @@ export default function PublicFooter() {
             © {new Date().getFullYear()} Grassruts, a join2getherwork product.
             Not affiliated with any government agency or political party.
           </p>
-          <p>
-            Grassruts is not an emergency service. In an emergency, call 112.
-          </p>
+          <div className="flex flex-col gap-2 md:items-end">
+            <p>
+              Grassruts is not an emergency service. In an emergency, call 112.
+            </p>
+            <DataSaverToggle />
+          </div>
         </div>
       </div>
     </footer>

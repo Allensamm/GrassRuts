@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { CheckCircle2 } from 'lucide-react'
 import type { FormState } from '@/app/admin/actions'
 import { AreaChecklist, CategoryChecklist } from './CoverageChecklist'

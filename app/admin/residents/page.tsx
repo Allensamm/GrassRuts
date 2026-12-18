@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { Search } from 'lucide-react'
 import { requireAdmin } from '@/lib/admin/auth'
 import { lgaLabel } from '@/lib/admin/data'

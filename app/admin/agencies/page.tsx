@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { Building2, ChevronRight, Plus } from 'lucide-react'
 import { requireAdmin } from '@/lib/admin/auth'
 import {

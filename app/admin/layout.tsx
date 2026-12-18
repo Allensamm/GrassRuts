@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { ExternalLink, LogOut, ShieldCheck } from 'lucide-react'
 import { requireAdmin } from '@/lib/admin/auth'
 import AdminNav from '@/components/admin/AdminNav'

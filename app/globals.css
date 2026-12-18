@@ -818,13 +818,8 @@ button:disabled {
 }
 
 /* ── Motion ───────────────────────────────────────────────────────────── */
-/* data-motion is set on <html> before first paint when JavaScript runs. */
-[data-motion] .map-fallback {
-  display: none;
-}
-[data-motion] .map-fallback[data-show] {
-  display: block;
-}
+/* data-motion is set on <html> before first paint when JavaScript runs.
+   The headline underline is pure CSS, so it needs no animation library. */
 .hero-mark {
   /* Underline drawn as a background so it follows the text when it wraps. */
   background-image: linear-gradient(var(--brand), var(--brand));
@@ -835,7 +830,15 @@ button:disabled {
   box-decoration-break: clone;
 }
 [data-motion='ok'] .hero-mark {
-  background-size: 0% 0.12em;
+  animation: hero-mark-draw 1s cubic-bezier(0.65, 0, 0.35, 1) 0.45s both;
+}
+@keyframes hero-mark-draw {
+  from {
+    background-size: 0% 0.12em;
+  }
+  to {
+    background-size: 100% 0.12em;
+  }
 }
 .live-dot {
   position: relative;
@@ -1420,4 +1423,22 @@ input[type='radio'] {
     scroll-behavior: auto !important;
   }
 }
+}
+
+/* ── Outside the layers on purpose ────────────────────────────────────────
+   Unlayered rules win over every layer and over next/font's own unlayered
+   font variables (by specificity). Keep these two short. */
+
+/* Data saver: data-lite is set before first paint (lib/head-script.ts).
+   System fonts replace IBM Plex, so the font files are never downloaded. */
+html[data-lite] {
+  --font-plex-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-plex-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+/* Header account link, chosen before first paint from the session cookie so
+   public pages stay identical for everyone and can be cached. */
+html:not([data-auth]) .auth-in,
+html[data-auth] .auth-out {
+  display: none;
 }

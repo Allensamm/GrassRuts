@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect, notFound } from 'next/navigation'
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { MapPin } from 'lucide-react'
 import AgencyBar from '@/components/layout/AgencyBar'
 import { StatusBadge } from '@/components/ui/Badge'

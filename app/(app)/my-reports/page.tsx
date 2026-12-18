@@ -1,6 +1,6 @@
 import { one } from '@/lib/relations'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { createClient } from '@/lib/supabase/server'
 import IssueCard from '@/components/issues/IssueCard'
 import PageIntro from '@/components/ui/PageIntro'

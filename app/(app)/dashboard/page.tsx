@@ -1,6 +1,6 @@
 import { one, pageNumber } from '@/lib/relations'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
+import Link from '@/components/ui/Link'
 import { ArrowRight, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import PageIntro from '@/components/ui/PageIntro'
